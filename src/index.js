@@ -1100,6 +1100,12 @@ const isIt = (g) => g && g.lang === "it";
 const payNowText = (ev, g, pay) => isIt(g)
   ? `Oggi è la serata, quindi paga ${euro(pay)} subito con un bonifico istantaneo.\n\nPoi manda qui in chat lo screenshot del bonifico.`
   : `Today is the party, so please pay ${euro(pay)} right now with a bonifico istantaneo.\n\nThen send the screenshot of the bonifico here in this chat.`;
+/* the last week before the night: a normal transfer takes too long, so we ask for an instant one within the day */
+const isFinalWeek = (ev) => { const st = Date.parse(ev.starts_at); if (!Number.isFinite(st)) return false;
+  const now = Date.now(); return now < st && romeDay(now) >= romeDay(st - 7 * 864e5); };
+const fastLine = (g) => isIt(g)
+  ? `Mandalo entro 24h con un bonifico istantaneo, così il biglietto ti arriva in tempo.`
+  : `Send it within 24h with a bonifico istantaneo, so your ticket reaches you in time.`;
 async function igStatusDms(env) {
   const ev = await getEvent(env);
   if (!ev || !ev.ig_token) return;
@@ -1114,11 +1120,13 @@ async function igStatusDms(env) {
     const prSt = await prStateFor(env, ev, g.ig);
     const free = g.status === "paid" && Number(g.price) === 0 && g.ig_sent !== "paid";
     const text = (isIt(g) ? {
-      approved: isPartyDay(ev) ? `Sei dentro, ${first}! ${payNowText(ev, g, pay)}` : `Sei dentro, ${first}! Paga ${euro(pay)} per bloccare il tuo posto.`,
+      approved: isPartyDay(ev) ? `Sei dentro, ${first}! ${payNowText(ev, g, pay)}`
+        : `Sei dentro, ${first}! Paga ${euro(pay)} per bloccare il tuo posto.${isFinalWeek(ev) ? "\n" + fastLine(g) : ""}`,
       released: g.event === ev.tag ? `Il tuo posto è stato riassegnato, il pagamento non è arrivato entro la scadenza.\nRichiedi di nuovo per tornare in lista d'attesa.` : null,
       paid: g.ticket === "crew" ? `Sei nella crew, ${first}.` : free ? `Sei dentro, ${first}. Ingresso gratis.` : `Pagamento ricevuto. Ci sei, ${first}!`,
     } : {
-      approved: isPartyDay(ev) ? `You're in, ${first}! ${payNowText(ev, g, pay)}` : `You're in, ${first}! Pay ${euro(pay)} to lock in your place.`,
+      approved: isPartyDay(ev) ? `You're in, ${first}! ${payNowText(ev, g, pay)}`
+        : `You're in, ${first}! Pay ${euro(pay)} to lock in your place.${isFinalWeek(ev) ? "\n" + fastLine(g) : ""}`,
       released: g.event === ev.tag ? `Your spot has been reassigned, payment was not received before the deadline.\nSign up again to get back on the waitlist.` : null,
       paid: g.ticket === "crew" ? `You're on the crew, ${first}.` : free ? `You're in, ${first}. Free entry.` : `Payment received. You're going, ${first}!`,
     })[g.status] || null;
@@ -1166,10 +1174,10 @@ async function igReminders(env) {
       continue;
     }
     const text = isIt(g)
-      ? (isPartyDay(ev) ? `Pagamento non ancora ricevuto. ${payNowText(ev, g, pay)}` : ms > 0
+      ? (isPartyDay(ev) ? `Pagamento non ancora ricevuto. ${payNowText(ev, g, pay)}` : isFinalWeek(ev) ? `Pagamento non ancora ricevuto. Paga ${euro(pay)}.\n${fastLine(g)}` : ms > 0
         ? `Pagamento non ancora ricevuto. Hai ancora ${left} per pagare ${euro(pay)}.\nDopo la scadenza il posto può tornare in lista.`
         : `Pagamento non ancora ricevuto. La scadenza per pagare ${euro(pay)} è passata.\nPaga ora per tenere il posto, altrimenti viene liberato.`)
-      : (isPartyDay(ev) ? `Payment not received yet. ${payNowText(ev, g, pay)}` : ms > 0
+      : (isPartyDay(ev) ? `Payment not received yet. ${payNowText(ev, g, pay)}` : isFinalWeek(ev) ? `Payment not received yet. Pay ${euro(pay)}.\n${fastLine(g)}` : ms > 0
         ? `Payment not received yet. You still have ${left} to pay ${euro(pay)}.\nAfter the deadline your place can go back to the list.`
         : `Payment not received yet. The deadline to pay ${euro(pay)} has passed.\nPay now to keep your spot, otherwise it will be released.`);
     const sent = await igSend(env, ev, g.igsid, text);
