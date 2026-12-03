@@ -1099,13 +1099,13 @@ const isPartyDay = (ev) => { const st = Date.parse(ev.starts_at); return Number.
 const isIt = (g) => g && g.lang === "it";
 const payNowText = (ev, g, pay) => isIt(g)
   ? `Oggi è la serata, quindi paga ${euro(pay)} subito con un bonifico istantaneo.\n\nPoi manda qui in chat lo screenshot del bonifico.`
-  : `Today is the party, so please pay ${euro(pay)} right now with a bonifico istantaneo.\n\nThen send the screenshot of the bonifico here in this chat.`;
+  : `Today is the party, so please pay ${euro(pay)} right now with an instant transfer (bonifico istantaneo).\n\nThen send the screenshot of the transfer here in this chat.`;
 /* the last week before the night: a normal transfer takes too long, so we ask for an instant one within the day */
 const isFinalWeek = (ev) => { const st = Date.parse(ev.starts_at); if (!Number.isFinite(st)) return false;
   const now = Date.now(); return now < st && romeDay(now) >= romeDay(st - 7 * 864e5); };
 const fastLine = (g) => isIt(g)
   ? `Mandalo entro 24h con un bonifico istantaneo, così il biglietto ti arriva in tempo.`
-  : `Send it within 24h with a bonifico istantaneo, so your ticket reaches you in time.`;
+  : `Send it within 24h with an instant transfer (bonifico istantaneo), so your ticket reaches you in time.`;
 async function igStatusDms(env) {
   const ev = await getEvent(env);
   if (!ev || !ev.ig_token) return;
@@ -1179,7 +1179,7 @@ async function igReminders(env) {
         : ms > 0 ? `${euro(pay)} ancora da pagare. Hai ${left}.`
         : `${euro(pay)} ancora da pagare, la scadenza è passata. Paga ora per tenere il posto.`)
       : (isPartyDay(ev) ? payNowText(ev, g, pay)
-        : isFinalWeek(ev) ? `Pay ${euro(pay)} now with a bonifico istantaneo, so your ticket arrives in time.`
+        : isFinalWeek(ev) ? `Pay ${euro(pay)} now with an instant transfer (bonifico istantaneo), so your ticket arrives in time.`
         : ms > 0 ? `${euro(pay)} still to pay. You have ${left}.`
         : `${euro(pay)} still to pay, the deadline has passed. Pay now to keep your place.`);
     const sent = await igSend(env, ev, g.igsid, text);
