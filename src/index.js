@@ -1174,12 +1174,14 @@ async function igReminders(env) {
       continue;
     }
     const text = isIt(g)
-      ? (isPartyDay(ev) ? `Pagamento non ancora ricevuto. ${payNowText(ev, g, pay)}` : isFinalWeek(ev) ? `Pagamento non ancora ricevuto. Paga ${euro(pay)}.\n${fastLine(g)}` : ms > 0
-        ? `Pagamento non ancora ricevuto. Hai ancora ${left} per pagare ${euro(pay)}.\nDopo la scadenza il posto può tornare in lista.`
-        : `Pagamento non ancora ricevuto. La scadenza per pagare ${euro(pay)} è passata.\nPaga ora per tenere il posto, altrimenti viene liberato.`)
-      : (isPartyDay(ev) ? `Payment not received yet. ${payNowText(ev, g, pay)}` : isFinalWeek(ev) ? `Payment not received yet. Pay ${euro(pay)}.\n${fastLine(g)}` : ms > 0
-        ? `Payment not received yet. You still have ${left} to pay ${euro(pay)}.\nAfter the deadline your place can go back to the list.`
-        : `Payment not received yet. The deadline to pay ${euro(pay)} has passed.\nPay now to keep your spot, otherwise it will be released.`);
+      ? (isPartyDay(ev) ? payNowText(ev, g, pay)
+        : isFinalWeek(ev) ? `Paga ora ${euro(pay)} con un bonifico istantaneo, così il biglietto arriva in tempo.`
+        : ms > 0 ? `${euro(pay)} ancora da pagare. Hai ${left}.`
+        : `${euro(pay)} ancora da pagare, la scadenza è passata. Paga ora per tenere il posto.`)
+      : (isPartyDay(ev) ? payNowText(ev, g, pay)
+        : isFinalWeek(ev) ? `Pay ${euro(pay)} now with a bonifico istantaneo, so your ticket arrives in time.`
+        : ms > 0 ? `${euro(pay)} still to pay. You have ${left}.`
+        : `${euro(pay)} still to pay, the deadline has passed. Pay now to keep your place.`);
     const sent = await igSend(env, ev, g.igsid, text);
     if (!sent) await env.DB.prepare("UPDATE guests SET ig_fail = 1 WHERE token = ?").bind(g.token).run();
   }
