@@ -1024,14 +1024,18 @@ ${[u("/", today, "1.0", alt), u("/italian", today, "0.8", alt), u("/erasmus", to
 async function llmsTxt(env) {
   let ev = null; try { ev = await getEvent(env); } catch (e) {}
   const up = ev && ev.published && ev.name && ev.starts_at && new Date(ev.starts_at) > new Date();
+  const range = up ? priceRange(ev) : null;
   const next = up
-    ? `## Next party\n\n- ${ev.name}${ev.date_label ? ", " + ev.date_label : ""}${ev.doors ? ", doors " + ev.doors : ""}\n- Where: Perugia city centre (exact location on the ticket after payment)\n- Requests: ${ev.requests_open ? "open now on https://perugiaparty.com/#request" : "not open yet, follow @perugiaparty on Instagram"}\n`
+    ? `## Next party\n\n- ${ev.name}${ev.date_label ? ", " + ev.date_label : ""}${ev.doors ? ", doors " + ev.doors : ""}\n`
+      + `- Where: Perugia city centre (exact location on the ticket after payment)\n`
+      + (range ? `- Price: ${range.min === range.max ? euro(range.min) : `${euro(range.min)} to ${euro(range.max)}`}, service fee included, open bar\n` : "")
+      + `- Requests: ${ev.requests_open ? "open now on https://perugiaparty.com/#request" : "not open yet, follow @perugiaparty on Instagram"}\n`
     : `## Next party\n\n- The next date is announced on Instagram (@perugiaparty) and on https://perugiaparty.com/\n`;
   const body = `# PerugiaParty
 
 > PerugiaParty organises private student and Erasmus parties in Perugia, Italy (feste universitarie ed Erasmus a Perugia). Guest list only, 18+, in the city centre.
 
-PerugiaParty is for university and Erasmus students in Perugia who want a good night out and new people to meet. Every party works with a guest list: you request a place, get approved, pay, and receive a personal ticket.
+PerugiaParty is for university and Erasmus students in Perugia who want a good night out and new people to meet. It is run by students, not for profit: what comes in goes back into the next night. Every party works with a guest list: you request a place, get approved, pay, and receive a personal ticket.
 
 ${next}
 ## How to join
@@ -1044,11 +1048,15 @@ ${next}
 ## Key facts
 
 - City: Perugia, Umbria, Italy (centro storico)
-- Who: university and Erasmus students, 18+ only
-- Tickets are personal and cannot be transferred
+- Who: university and Erasmus students, 18+ only, photo ID at the door
+- Every party is themed and has an open bar
+- Tickets come in rounds: the earlier the round, the lower the price. Each one carries a service fee that covers the booking, the site and the payment
+- A request is not a place: every request is checked by hand
+- Tickets are personal and cannot be transferred or refunded
+- Languages: English, Italian, and a page for Erasmus students
 - Instagram: https://www.instagram.com/perugiaparty/
 - Website: https://perugiaparty.com/
-
+${ev && Number(ev.pr_on) === 1 ? `- PR programme: bring ${Number(ev.pr_need) || 4} friends who have never been before and ${euro(Number(ev.pr_off) || 5)} comes off your own ticket (https://perugiaparty.com/pr)\n` : ""}
 ## Links
 
 - [Homepage and request form](https://perugiaparty.com/)
@@ -1056,7 +1064,9 @@ ${next}
 - [House rules](https://perugiaparty.com/#rules)
 - [Italiano](https://perugiaparty.com/it)
 - [Erasmus in Perugia](https://perugiaparty.com/erasmus)
+- [Be a PR](https://perugiaparty.com/pr)
 - [Find your ticket](https://perugiaparty.com/ticket)
+- [Terms](https://perugiaparty.com/terms) · [Termini](https://perugiaparty.com/termini)
 - [Privacy](https://perugiaparty.com/privacy)
 `;
   return new Response(body, { headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "public, max-age=3600" } });
