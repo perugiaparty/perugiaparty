@@ -980,6 +980,7 @@ function receiptHTML(d, tierName, fee, country, off){
     ${line("1X", "MUSIC", "INCL.")}
     ${line("1X", "ALL NIGHT", "INCL.")}
     ${line("1X", "TICKET · " + esc(String(tierName).toUpperCase()), euro(d.price))}
+    ${d.price_note ? `<p class="rc-why">${esc(d.price_note)}</p>` : ""}
     ${fee > 0 ? `<div class="rc-l"><span class="q">1X</span><span class="i">${FEE_LABEL[d.ticket] || FEE_LABEL.normal}<button class="rc-i" type="button" id="fee-i" aria-expanded="false" aria-controls="fee-info" aria-label="What the service fee is for">i</button></span><span class="v">${euro(fee)}</span></div>
     <p class="rc-info" id="fee-info" hidden>${FEE_INFO[d.ticket] || FEE_INFO.normal}</p>` : ""}
     ${off > 0 ? `<div class="rc-l"><span class="q">1X</span><span class="i">PR \u00b7 ${(d.pr && d.pr.counted) || ""} FRIENDS PAID</span><span class="v">-${euro(off)}</span></div>` : ""}

@@ -86,7 +86,8 @@ async function prDiscount(env, ev, g) {
 
 /* the booking fee per round. It rides on top of the ticket: guests.price stays the ticket alone,
    so the venue receipt and the rounds keep working, and every amount we ask for adds the fee. */
-const feeOf = (ev, tier) => (ev && Number(ev["fee_" + tier])) || 0;
+/* a price Matt set by hand still carries the normal service fee */
+const feeOf = (ev, tier) => (ev && (Number(ev["fee_" + tier]) || (tier === "special" ? Number(ev.fee_normal) : 0))) || 0;
 const tierTotal = (ev, tier) => {
   const p = Number(ev["price_" + tier]);
   return Number.isFinite(p) && p > 0 ? p + feeOf(ev, tier) : null;
@@ -739,6 +740,8 @@ async function apiTicket(url, env) {
       approved_at: g.approved_at,
       deadline: Number(g.deadline) || null,
       price_held: prOk,
+      // why they pay what they pay, when Matt gave them a price of their own
+      price_note: g.ticket === "special" && g.price_note ? String(g.price_note).slice(0, 80) : null,
       date_label: sameEvent ? ev.date_label : null,
       tiers: sameEvent ? { early: ev.price_early, normal: ev.price_normal, late: ev.price_late } : null, // expiry dates stay admin-only
     });
@@ -746,6 +749,7 @@ async function apiTicket(url, env) {
   if (g.status === "paid" || g.status === "in") {
     Object.assign(out, {
       code: g.code, price: g.price, crew: g.ticket === "crew",
+      price_note: g.ticket === "special" && g.price_note ? String(g.price_note).slice(0, 80) : null,
       location: sameEvent ? ev.location : null,
       date_label: sameEvent ? ev.date_label : null,
       doors: sameEvent ? ev.doors : null,
