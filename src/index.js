@@ -1112,8 +1112,8 @@ const isPartyDay = (ev) => { const st = Date.parse(ev.starts_at); return Number.
 // Every automatic message follows the language the guest signed up in.
 const isIt = (g) => g && g.lang === "it";
 const payNowText = (ev, g, pay) => isIt(g)
-  ? `Oggi è la serata, quindi paga ${euro(pay)} subito con un bonifico istantaneo.\n\nPoi manda qui in chat lo screenshot del bonifico.`
-  : `Today is the party, so please pay ${euro(pay)} right now with an instant transfer (bonifico istantaneo).\n\nThen send the screenshot of the transfer here in this chat.`;
+  ? `Oggi è la serata, quindi paga ${euro(pay)} subito con un bonifico istantaneo.`
+  : `Today is the party, so please pay ${euro(pay)} right now with an instant transfer (bonifico istantaneo).`;
 /* the last week before the night: a normal transfer takes too long, so we ask for an instant one within the day */
 const isFinalWeek = (ev) => { const st = Date.parse(ev.starts_at); if (!Number.isFinite(st)) return false;
   const now = Date.now(); return now < st && romeDay(now) >= romeDay(st - 7 * 864e5); };
