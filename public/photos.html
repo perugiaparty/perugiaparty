@@ -26,7 +26,9 @@
 .album span{font-family:var(--f-body);font-size:14px;font-weight:700;background:var(--red);border-radius:99px;padding:9px 14px;white-space:nowrap}
 .album .until{display:block;font-family:var(--f-mono);font-size:11.5px;letter-spacing:.1em;text-transform:uppercase;color:#b9ab98;margin-top:6px}
 .album{text-align:left}
-.ph .note{margin-top:18px;font-size:13.5px;color:var(--muted)}
+.ph .note{margin-top:18px;font-size:13.5px;color:var(--muted);line-height:1.5}
+.orline{display:flex;align-items:center;gap:12px;margin:2px 0;color:var(--muted);font-family:var(--f-mono);font-size:11.5px;letter-spacing:.16em;text-transform:uppercase}
+.orline::before,.orline::after{content:"";flex:1;height:1.5px;background:var(--hair,#d8c8ac)}
 </style>
 </head>
 <body>
@@ -40,14 +42,15 @@
   <section class="ph" id="ph">
     <img src="/ill/photos.svg" alt="" width="360" height="200" style="display:block;width:100%;height:auto;border-radius:20px;margin:0 0 22px">
     <h1>Photos</h1>
-    <p class="sub">For everyone who signed up for the party. Online for 7 days.</p>
+    <p class="sub">For everyone who was at the party.<br>Per chi c'era.</p>
     <form id="f" novalidate>
       <input id="ig" placeholder="@instagram" aria-label="Instagram" autocapitalize="off" autocomplete="username" maxlength="40">
-      <input id="code" placeholder="Code (H26-XXXXXX)" aria-label="Your code" autocapitalize="characters" maxlength="20" style="font-family:var(--f-mono);letter-spacing:.06em">
+      <p class="orline"><span>or · oppure</span></p>
+      <input id="name" placeholder="First and last name · Nome e cognome" aria-label="First and last name" autocomplete="name" maxlength="60">
       <p class="err" id="err" role="alert"></p>
       <button class="btn" type="submit" id="go">See the photos</button>
     </form>
-    <p class="note">Your code is in your DMs from <a href="https://ig.me/m/perugiaparty" target="_blank" rel="noopener">@perugiaparty</a>.</p>
+    <p class="note">One of the two is enough, not both.<br>Basta uno dei due, non servono tutti e due.</p>
   </section>
 </main>
 <script>
@@ -76,14 +79,20 @@ async function ask(body) {
     if (saved && /^[A-Za-z0-9_-]{16,64}$/.test(saved)) { show(await ask({ t: saved })); return; }
   } catch (e) { /* not on the list with this phone: just show the login */ }
 })();
+/* one of the two is enough: whichever they filled in is the one we send */
 $("f").addEventListener("submit", async (e) => {
   e.preventDefault();
-  const ig = $("ig").value.trim(), code = $("code").value.trim();
-  if (!ig || !code) { $("err").textContent = "Add your Instagram and your code."; return; }
+  const ig = $("ig").value.trim(), name = $("name").value.trim();
+  if (!ig && !name) { $("err").textContent = "Add your Instagram, or your first and last name."; return; }
   $("go").disabled = true; $("err").textContent = "";
-  try { show(await ask({ ig, code })); } catch (x) { $("err").textContent = x.message; }
+  try { show(await ask(ig ? { ig } : { name })); } catch (x) { $("err").textContent = x.message; }
   finally { if ($("go")) $("go").disabled = false; }
 });
+/* typing in one field clears the other, so the choice stays obvious */
+["ig", "name"].forEach((id) => $(id).addEventListener("input", () => {
+  const other = id === "ig" ? "name" : "ig";
+  if ($(id).value.trim()) $(other).value = "";
+}));
 </script>
 </body>
 </html>

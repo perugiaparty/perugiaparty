@@ -323,12 +323,20 @@ async function apiPhotos(req, env) {
   if (TOKEN_RE.test(t)) {
     const g = await env.DB.prepare("SELECT ig FROM guests WHERE token = ?").bind(t).first();
     ig = g ? normIg(g.ig) : "";
-  } else {
+  } else if (body.ig) {
+    // the Instagram they signed up with
     ig = normIg(clean(body.ig, 40));
-    const code = String(body.code || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
-    if (!ig || code.length < 7) { await sleep(500); return json({ error: "Add your Instagram and your code." }, 400); }
-    const ok = await env.DB.prepare("SELECT 1 FROM guests WHERE lower(ig) = ? AND (replace(vcode, '-', '') = ? OR replace(code, '-', '') = ?) LIMIT 1").bind(ig, code, code).first();
-    if (!ok) { await sleep(800); return json({ error: "That Instagram and code don't match. Your code is in your DMs from @perugiaparty." }, 404); }
+    const ok = ig ? await env.DB.prepare("SELECT 1 FROM guests WHERE lower(ig) = ? LIMIT 1").bind(ig).first() : null;
+    if (!ok) { await sleep(800); return json({ error: "We can't find that Instagram on a guest list. Try your first and last name instead." }, 404); }
+  } else {
+    // or their name, the way they wrote it when they asked for a place
+    const name = clean(body.name, 60).replace(/\s+/g, " ").trim();
+    if (name.split(" ").length < 2) { await sleep(500); return json({ error: "Add your Instagram, or your first and last name." }, 400); }
+    const g = await env.DB.prepare(
+      "SELECT ig FROM guests WHERE lower(trim(name)) = ? AND status IN ('paid','in','approved') ORDER BY created_at DESC LIMIT 1"
+    ).bind(name.toLowerCase()).first();
+    if (!g) { await sleep(800); return json({ error: "We can't find that name on a guest list. Write it the way you wrote it when you asked for your place." }, 404); }
+    ig = normIg(g.ig);
   }
   if (!ig) return json({ error: "We couldn't find you." }, 404);
   const blocked = await env.DB.prepare("SELECT 1 FROM people WHERE lower(ig) = ? AND blocked = 1").bind(ig).first();
