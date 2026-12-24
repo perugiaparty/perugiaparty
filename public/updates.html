@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>Email updates | PerugiaParty</title>
+<link rel="icon" href="/favicon.ico">
+<style>
+@font-face{font-family:Anton;src:url(/fonts/anton-400.woff2) format("woff2");font-display:swap}
+*{box-sizing:border-box;margin:0}
+body{min-height:100vh;min-height:100dvh;background:#090909;color:#fff;font:18px/1.5 system-ui,Arial,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:32px 20px;gap:28px}
+img{width:190px;display:block}
+main{width:100%;max-width:520px;background:#b90000;padding:34px 30px 36px}
+h1{font:400 clamp(44px,12vw,64px)/1.05 Anton,Impact,"Arial Narrow",sans-serif;text-transform:uppercase;margin-bottom:10px;outline:0}
+button{margin-top:22px;border:0;background:#fff;color:#090909;font:700 18px/1 system-ui,Arial,sans-serif;padding:17px 34px;min-height:52px;cursor:pointer}
+button:disabled{opacity:.6}
+a{color:#fff}:focus-visible{outline:3px solid #fff;outline-offset:3px}
+</style>
+</head>
+<body>
+<a href="/"><img src="/brand/wordmark-2.png" width="848" height="160" style="height:auto" alt="PerugiaParty home"></a>
+<main aria-live="polite"><h1 id="t" tabindex="-1">One moment</h1><p id="p"><noscript>Turn on JavaScript to use this link.</noscript></p><button id="b" type="button" hidden></button></main>
+<script>
+(function () {
+  var $ = function (i) { return document.getElementById(i); }, m = /^#(confirm|stop)\.([0-9a-f]{64})$/.exec(location.hash), it = /^it/i.test(navigator.language);
+  var T = {
+    yes: ["You’re on the list", "We’ll email you when the next theme is out.", "Sei in lista", "Ti scriviamo quando esce il prossimo tema."],
+    now: ["Email confirmed", "Now sign up for the event.", "Email confermata", "Ora iscriviti all’evento."],
+    ask: ["Stop emails?", "You won’t hear about the next theme.", "Basta email?", "Non saprai del prossimo tema."],
+    off: ["Done", "We won’t email you again.", "Fatto", "Non ti scriveremo più."],
+    old: ["This link is too old", "Leave your email again on perugiaparty.com.", "Questo link è scaduto", "Lascia di nuovo la tua email su perugiaparty.com."],
+    err: ["That didn’t work", "Check your internet and try again.", "Non ha funzionato", "Controlla internet e riprova."]
+  };
+  function show(k, button, run) {
+    var t = T[k], o = it ? 2 : 0; document.documentElement.lang = it ? "it" : "en"; $("t").textContent = t[o]; $("p").textContent = t[o + 1];
+    $("b").hidden = !button; $("b").disabled = false; if (button) { $("b").textContent = button[it ? 1 : 0]; $("b").onclick = function () { this.disabled = true; run(); }; } else $("t").focus();
+  }
+  function send(what, done) {
+    fetch("/api/updates/" + what, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ k: m[2] }) }).then(function (r) { return r.json(); }).then(function (d) {
+      if (d.lang) it = d.lang === "it";
+      if (d.ok && d.open) show("now", ["Sign up", "Iscriviti"], function () { location.href = "/#request"; }); else if (d.ok) show(done); else if (d.error === "link") show("old"); else throw 0;
+    }).catch(function () { show("err", ["Try again", "Riprova"], function () { send(what, done); }); });
+  }
+  if (!m) show("old"); else if (m[1] === "confirm") send("confirm", "yes"); else show("ask", ["Stop emails", "Basta email"], function () { send("stop", "off"); });
+})();
+</script>
+</body>
+</html>

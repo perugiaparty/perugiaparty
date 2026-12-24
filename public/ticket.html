@@ -971,7 +971,8 @@ const FEE_INFO = {
 };
 function receiptHTML(d, tierName, fee, country, off){
   off = Math.max(0, Number(off) || 0);
-  const total = Math.max(0, (Number(d.price) || 0) - off) + fee;
+  const back = Math.max(0, Math.min(Number(d.offer) || 0, (Number(d.price) || 0) - off)); // 5 euro from their own email link
+  const total = Math.max(0, (Number(d.price) || 0) - off - back) + fee;
   const line = (q, item, v) => `<div class="rc-l"><span class="q">${q}</span><span class="i">${item}</span><span class="v">${v}</span></div>`;
   return `<section class="rcpt" aria-label="Your receipt">
     <div class="rc-h"><b>PerugiaParty</b><span>${esc(d.event || "")}${d.date_label ? " · " + esc(d.date_label) : ""}</span></div>
@@ -984,6 +985,7 @@ function receiptHTML(d, tierName, fee, country, off){
     ${fee > 0 ? `<div class="rc-l"><span class="q">1X</span><span class="i">${FEE_LABEL[d.ticket] || FEE_LABEL.normal}<button class="rc-i" type="button" id="fee-i" aria-expanded="false" aria-controls="fee-info" aria-label="What the service fee is for">i</button></span><span class="v">${euro(fee)}</span></div>
     <p class="rc-info" id="fee-info" hidden>${FEE_INFO[d.ticket] || FEE_INFO.normal}</p>` : ""}
     ${off > 0 ? `<div class="rc-l"><span class="q">1X</span><span class="i">PR \u00b7 ${(d.pr && d.pr.counted) || ""} FRIENDS PAID</span><span class="v">-${euro(off)}</span></div>` : ""}
+    ${back > 0 ? `<div class="rc-l"><span class="q">1X</span><span class="i">WELCOME BACK</span><span class="v">-${euro(back)}</span></div>` : ""}
     <div class="rc-d"></div>
     <button class="rc-tot" type="button" id="tot-copy" data-copy="${String(total).replace(".", ",")}"><span>TOTAL</span><b id="rc-tot-v">${euro(total)}</b></button>
     <div class="rc-d"></div>
@@ -1145,7 +1147,7 @@ function render(d){
     const bankCountry = /^[A-Z]{2}$/.test(ibanCC) ? (CC[ibanCC] ? `${CC[ibanCC]} (${ibanCC})` : ibanCC) : "";
       const fee = Math.max(0, Number(d.fee) || 0);
     const off = Math.max(0, Number(d.discount) || 0);
-    const total = Math.max(0, (Number(d.price) || 0) - off) + fee;
+    const total = Math.max(0, (Number(d.price) || 0) - off - (Number(d.offer) || 0)) + fee;
     const allText = `Amount: ${euro(total)}\nIBAN: ${d.iban || ""}\nBeneficiary: ${d.beneficiary || ""}${bankCountry ? `\nBank country: ${bankCountry}` : ""}\nReference: ${d.reference}`;
     P.innerHTML = `<div class="hero-ok"><span class="state">Accepted</span>
         <h1>You're in, ${first}.</h1>

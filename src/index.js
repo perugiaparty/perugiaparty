@@ -3,6 +3,8 @@ import { newKey, sha, cookie, withCookie, fromHere } from "./session.js";
 import { apiCrew, crewDm, crewApprovedDms, crewNewsPush } from "./crew.js";
 import { nameGender, ita } from "./names.js";
 import { oldSite } from "./old.js";
+import { apiUpdates, giveOffer, cleanUpdates, offerOff, sendNews, sendOffers, updatesOn } from "./updates.js";
+import { accountsOn, apiAccount, statusMails, cleanAccounts } from "./account.js";
 // PerugiaParty site worker: serves the static site and a small JSON API.
 // Guests only ever see their own record, looked up by a long random token.
 // All organizer actions happen in the private admin panel, never through this API.
@@ -78,14 +80,6 @@ async function prStateFor(env, ev, ig) {
     friends,
   };
 }
-/* what comes off this guest's ticket, never more than the ticket itself */
-async function prDiscount(env, ev, g) {
-  if (!prOn(ev) || !g || !(Number(g.price) > 0)) return 0;
-  const st = await prStateFor(env, ev, g.ig);
-  if (!st || st.state !== "ok" || !st.blocks) return 0;
-  return Math.min(Number(g.price), st.blocks * Number(ev.pr_off));
-}
-
 /* the booking fee per round. It rides on top of the ticket: guests.price stays the ticket alone,
    so the venue receipt and the rounds keep working, and every amount we ask for adds the fee. */
 /* a price Matt set by hand still carries the normal service fee */
@@ -99,7 +93,10 @@ const payable = (ev, g, discount) => {
   const p = Number(g.price) || 0;
   return p > 0 ? Math.max(0, p - (Number(discount) || 0)) + feeOf(ev, g.ticket) : p;
 };
-const payableNow = async (env, ev, g) => payable(ev, g, await prDiscount(env, ev, g));
+// a PR pays the full ticket first and is paid back after (Matt, 24 Dec 2026), so prBack never lowers what they transfer
+const payableNow = async (env, ev, g) => payable(ev, g, await offerOff(env, g));
+/* what a PR gets back so far: 1 euro per new friend who paid, and the full amount from pr_need friends on */
+const prBack = (st) => (st.counted >= st.need ? st.off : Math.min(st.counted, st.off));
 
 function priceRange(ev) {
   const p = ["early", "normal", "late"].map((t) => tierTotal(ev, t)).filter((n) => Number.isFinite(n) && n > 0);
@@ -114,9 +111,11 @@ async function hitKey(req, name) {
   const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("pp-rl|" + ip));
   return name + ":" + Array.from(new Uint8Array(buf).slice(0, 10), (b) => b.toString(16).padStart(2, "0")).join("");
 }
+// where someone could guess a password or a code: when counting fails, the door stays shut
+const STRICT = ["login", "door", "doorteam", "crew", "crewsign"];
 // already over the limit? looks only, counts nothing
 async function isLocked(req, env, name) {
-  try { const r = await env.DB.prepare("SELECT n, reset FROM hits WHERE k = ?").bind(await hitKey(req, name)).first(); return !!r && r.n > (LIMITS[name] || [30])[0] && r.reset > Date.now(); } catch (e) { return false; }
+  try { const r = await env.DB.prepare("SELECT n, reset FROM hits WHERE k = ?").bind(await hitKey(req, name)).first(); return !!r && r.n > (LIMITS[name] || [30])[0] && r.reset > Date.now(); } catch (e) { return STRICT.includes(name); }
 }
 async function tooMany(req, env, name) {
   const [max, win] = LIMITS[name] || [30, 600];
@@ -127,7 +126,7 @@ async function tooMany(req, env, name) {
       "INSERT INTO hits (k, n, reset) VALUES (?, 1, ?) ON CONFLICT(k) DO UPDATE SET n = CASE WHEN hits.reset < ? THEN 1 ELSE hits.n + 1 END, reset = CASE WHEN hits.reset < ? THEN ? ELSE hits.reset END RETURNING n"
     ).bind(k, now + win * 1000, now, now, now + win * 1000).first();
     return r && r.n > max;
-  } catch (e) { return false; } // never lock real guests out because of the counter
+  } catch (e) { return STRICT.includes(name); } // a normal guest page never closes because of the counter
 }
 const slowDown = () => json({ error: "Too many tries. Wait a few minutes and try again." }, 429);
 
@@ -163,6 +162,8 @@ function tierFromCounts(ev, used) {
 async function tierNow(env, ev) {
   return tierFromCounts(ev, await tierUsed(env, ev.tag));
 }
+// how many are in this round when its limit counts, or -1 when it has none
+async function tierCount(env, ev, tier) { return Number(ev["cap_" + tier]) > 0 ? (await tierUsed(env, ev.tag))[tier] || 0 : -1; }
 // Places left in the current ticket round. When a round has its own limit and is full,
 // the next round counts. Without round limits, falls back to the overall guest limit.
 async function spotsLeft(env, ev) {
@@ -552,8 +553,8 @@ async function apiEvent(env) {
   });
 }
 
-async function verifyTurnstile(ev, token, req) {
-  if (!ev.turnstile_site_key || !ev.turnstile_secret) return true; // spam check not set up yet
+async function verifyTurnstile(env, ev, token, req) {
+  if (!ev.turnstile_site_key || !ev.turnstile_secret) return env.TEST_MODE === "on"; // no keys: only a test site may skip this
   if (!token) return false;
   const form = new FormData();
   form.append("secret", ev.turnstile_secret);
@@ -563,7 +564,7 @@ async function verifyTurnstile(ev, token, req) {
     const r = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", { method: "POST", body: form });
     const d = await r.json();
     return !!d.success;
-  } catch { return true; } // never lock real guests out if the check service is down
+  } catch { return false; } // no answer is not a yes
 }
 
 // where the request was sent from: Cloudflare's approximate city and country for the connection
@@ -595,7 +596,7 @@ async function apiRequest(req, env) {
   if (!ev || !ev.published || !ev.requests_open || !ev.tag) {
     return json({ error: say("Requests aren't open right now. Follow @perugiaparty on Instagram for the next date.", lang) }, 409);
   }
-  if (!(await verifyTurnstile(ev, body.turnstile, req))) return json({ error: say("Please complete the human check above the button and try again.", lang) }, 400);
+  if (!(await verifyTurnstile(env, ev, body.turnstile, req))) return json({ error: say("Please complete the human check above the button and try again.", lang) }, 400);
   const name = clean(body.name, 80);
   let ig = clean(body.ig, 40).replace(/^@+/, "");
   const phone = clean(body.phone, 30);
@@ -631,6 +632,8 @@ async function apiRequest(req, env) {
   await env.DB.prepare("INSERT INTO guests (token, event, name, ig, phone, note, status, created_at, invited_by, is_returning, vcode, verified, with_ig, lang) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)")
     .bind(token, ev.tag, name, ig, phone, note, status, Date.now(), inviter, returning ? 1 : 0, vcode, withIg, lang).run();
   await upsertPerson(env, ig, name, phone);
+  // signed up for an earlier event: five euro off, once. If this fails they still have their request
+  await giveOffer(env, ig, ev.tag).catch(() => {});
   // asked to be a PR on the same form: their place is requested first, Miltiad decides after
   let prAsked = false;
   if (body.pr_ask && prOn(ev)) {
@@ -668,6 +671,7 @@ async function apiRerequest(req, env) {
     .bind(token, ev.tag, g.name, ig, g.phone || "", status, Date.now(), returning ? 1 : 0, newVcode(ev.tag), proven ? 1 : 0, proven ? Date.now() : null).run();
   if (proven) await env.DB.prepare("UPDATE people SET verified = 1 WHERE ig = ?").bind(ig).run();
   await upsertPerson(env, ig, g.name, g.phone);
+  await giveOffer(env, ig, ev.tag).catch(() => {});
   return json({ ok: true, token, waitlist: status === "waitlist" });
 }
 
@@ -680,12 +684,15 @@ async function apiTip(req, env) {
   return json({ ok: !!(r.meta && r.meta.changes), tip });
 }
 /* ---- PR: asking to become one, from the ticket or from /pr ---- */
-/* one application per handle per party: someone declined or removed before can ask again */
+/* no approval needed: the link works at once (Matt, 24 Dec 2026). Someone the crew removed stays removed */
 async function prApply(env, ev, ig, name, bring, who) {
-  await env.DB.prepare(
-    "INSERT INTO pr (event, name, ig, bring, who, status, created_at) VALUES (?, ?, ?, ?, ?, 'asked', ?) " +
-    "ON CONFLICT (event, ig) DO UPDATE SET name = excluded.name, bring = excluded.bring, who = excluded.who, status = 'asked', decided_at = NULL, decided_by = NULL"
-  ).bind(ev.tag, name, ig, clean(bring || "", 20), clean(who || "", 120), Date.now()).run();
+  for (let i = 0; i < 5; i++) { // two people with the same first name at the same moment never share a link
+    const slug = i < 4 ? await prFreeSlug(env, ev, name, ig) : newToken().slice(0, 12), r = await env.DB.prepare(
+    "INSERT INTO pr (event, name, ig, bring, who, status, slug, created_at, decided_at) SELECT ?1, ?2, ?3, ?4, ?5, 'ok', ?6, ?7, ?7 WHERE NOT EXISTS (SELECT 1 FROM pr WHERE event = ?1 AND slug = ?6 AND ig <> ?3) " +
+      "ON CONFLICT (event, ig) DO UPDATE SET name = excluded.name, bring = excluded.bring, who = excluded.who, status = 'ok', slug = COALESCE(pr.slug, excluded.slug), decided_at = excluded.decided_at WHERE pr.status = 'asked'"
+    ).bind(ev.tag, name, ig, clean(bring || "", 20), clean(who || "", 120), slug, Date.now()).run();
+    if (r.meta.changes || (await prRow(env, ev, ig))) return;
+  }
 }
 async function prAsk(req, env) {
   const ev = await getEvent(env);
@@ -700,13 +707,14 @@ async function prAsk(req, env) {
     if (g) { ig = normIg(g.ig); name = clean(g.name, 60); token = g.token; }
   }
   // only with your own ticket link: an Instagram name is public, so it must never open a ticket or apply for someone else
-  if (!token || !ig || !name) return json({ need_place: true, error: say("Request your place first, then you can be a PR.", lang) }, 409);
+  if (!token || !ig || !name) return json({ need_place: true, error: say("Request your place first, then you can be a marketeer.", lang) }, 409);
   const here = await env.DB.prepare("SELECT 1 FROM guests WHERE token = ? AND event = ? AND status IN ('requested','waitlist','approved','paid','in')").bind(token, ev.tag).first();
-  if (!here) return json({ need_place: true, error: say("Request your place first, then you can be a PR.", lang) }, 409);
+  if (!here) return json({ need_place: true, error: say("Request your place first, then you can be a marketeer.", lang) }, 409);
   const row = await prRow(env, ev, ig);
-  if (row && row.status !== "no") return json({ ok: true, token, state: row.status === "ok" ? "ok" : "asked" });
+  if (row && row.status === "no") return json({ error: say("You can’t be a marketeer for this event. DM us with questions.", lang) }, 409);
+  if (row && row.status === "ok") return json({ ok: true, token, state: "ok" });
   await prApply(env, ev, ig, name, body.bring, body.who);
-  return json({ ok: true, token, state: "asked" });
+  return json({ ok: true, token, state: "ok" });
 }
 /* a PR link: /pr/<slug> drops you on the form with their name attached */
 async function prLink(url, env) {
@@ -742,7 +750,9 @@ async function apiTicket(url, env) {
   if (g.status === "approved") {
     Object.assign(out, {
       code: g.code, price: g.price, ticket: g.ticket, fee: sameEvent && Number(g.price) > 0 ? feeOf(ev, g.ticket) : 0,
-      discount: sameEvent ? await prDiscount(env, ev, g) : 0,
+      discount: 0,
+      offer: sameEvent ? await offerOff(env, g) : 0, // 5 euro for who signed up before
+      door_due: Number(g.door_due) > 0 ? Number(g.door_due) : 0,
       g: nameGender(g.name),
       iban: sameEvent ? ev.iban : null, beneficiary: sameEvent ? ev.beneficiary : null,
       reference: `${g.name} ${g.code}`,
@@ -771,7 +781,7 @@ async function apiTicket(url, env) {
   // the PR programme: their own link, who they brought, and what it has earned them
   if (sameEvent && prOn(ev)) {
     const st = await prStateFor(env, ev, g.ig);
-    if (st) out.pr = st;
+    if (st) out.pr = st.state === "ok" ? { ...st, back: prBack(st), friends: st.friends.map(({ ig, ...f }) => f) } : st;
     out.pr_rules = { need: Number(ev.pr_need), off: Number(ev.pr_off) };
   }
   // returning guests: early access, one-tap request for the next edition, and an invite for a friend
@@ -779,6 +789,7 @@ async function apiTicket(url, env) {
   const returner = await isReturner(env, ig, ev.tag);
   const trusted = out.verified; // only this request's own proof counts, never someone else's earlier confirmation
   out.returner = returner;
+  if (sameEvent && g.status === "requested") out.five = await offerOff(env, { ...g, price: 1 });
   out.priority = returner && trusted;
   if (ev.published && ev.tag && !sameEvent) {
     const mine = ig ? await env.DB.prepare("SELECT token FROM guests WHERE event = ? AND lower(ig) = ? AND verified = 1 AND status IN ('requested','waitlist','approved','paid','in')").bind(ev.tag, ig).first() : null;
@@ -985,9 +996,15 @@ async function homepage(req, env) {
   const u = new URL(req.url);
   let ev0 = null; try { ev0 = await getEvent(env); } catch (e) {}
   const pv = u.searchParams.get("preview");
+  // email accounts are on: the full new homepage, with sign-up, payment, ticket and profile. The splash switch still covers it during an open event
+  const own = { "/italian": "it", "/erasmus": "er" }[u.pathname] || "en";
+  if (accountsOn(env) && !(ev0 && Number(ev0.published) === 1 && Number(ev0.splash) === 1)) {
+    const page = await env.ASSETS.fetch(new Request(new URL("/home/app-" + own, u), { method: req.method }));
+    if (page.ok) { const h = new Headers(page.headers); h.set("cache-control", "no-cache"); return new Response(page.body, { status: 200, headers: h }); }
+  }
   // no event is open: the new homepage. As soon as an event is published, the pages with the request form are back
   if (!(ev0 && Number(ev0.published) === 1)) {
-    const page = await env.ASSETS.fetch(new Request(new URL({ "/italian": "/home/it", "/erasmus": "/home/er" }[u.pathname] || "/home/en", u), { method: req.method }));
+    const page = await env.ASSETS.fetch(new Request(new URL("/home/" + own, u), { method: req.method }));
     if (page.ok) { const h = new Headers(page.headers); h.set("cache-control", "no-cache"); return new Response(page.body, { status: 200, headers: h }); }
   }
   if (!(ev0 && ev0.preview_key && pv && pv === ev0.preview_key)) {
@@ -1230,13 +1247,13 @@ async function igReminders(env) {
     const pay = await payableNow(env, ev, g);
     const ms = Number(g.deadline) - Date.now();
     const mins = Math.max(1, Math.floor(ms / 6e4)), left = mins >= 60 ? `${Math.floor(mins / 60)}h` : `${mins} min`;
-    // an accepted PR who is still recruiting gets pushed on the invites, not on the money: they pay last
+    // an accepted PR also hears what they get back. They pay their own ticket first
     const st = await prStateFor(env, ev, g.ig);
     if (st && st.state === "ok" && st.counted < st.need) {
       const url = `perugiaparty.com/pr/${st.slug}`;
       const prText = isIt(g)
-        ? `Sei PR, ${String(g.name || "").split(" ")[0]}. Ti mancano ${st.need - st.counted} amici nuovi che pagano e hai ${euro(st.off)} in meno sul biglietto.\nIl tuo link: ${url} (${st.counted}/${st.need})\nPaghi tu alla fine.`
-        : `You're a PR, ${String(g.name || "").split(" ")[0]}. ${st.need - st.counted} more new friends who pay and ${euro(st.off)} comes off your ticket.\nYour link: ${url} (${st.counted}/${st.need})\nYou pay last.`;
+        ? `Sei PR, ${String(g.name || "").split(" ")[0]}. Ti mancano ${st.need - st.counted} amici nuovi che pagano e ti restituiamo ${euro(st.off)}.\nIl tuo link: ${url} (${st.counted}/${st.need})\nPrima paghi il tuo biglietto: ${euro(pay)}.`
+        : `You're a PR, ${String(g.name || "").split(" ")[0]}. ${st.need - st.counted} more new friends who pay and you get ${euro(st.off)} back.\nYour link: ${url} (${st.counted}/${st.need})\nPay your own ticket first: ${euro(pay)}.`;
       const okPr = await igSend(env, ev, g.igsid, prText);
       if (!okPr) await env.DB.prepare("UPDATE guests SET ig_fail = 1 WHERE token = ?").bind(g.token).run();
       continue;
@@ -1278,6 +1295,8 @@ function secure(res) {
   return out;
 }
 
+const ACC = { getEvent, payableNow, isBlocked, isReturner, soldOut, tierNow, tierCount, returnersOnly, resolveInvite, prSlugify, normIg, newToken, newVcode, upsertPerson, giveOffer, clean };
+
 export default {
   async fetch(req, env, ctx) {
     const path = new URL(req.url).pathname;
@@ -1285,13 +1304,15 @@ export default {
     // backup for the minute timer: guests' pages poll every 20 s, so notifications still go out
     if (path === "/api/event" || path === "/api/ticket" || path === "/api/ig/webhook") ctx.waitUntil(tickIfDue(env).catch(() => {}));
     // the admin panel pings this right after Approve / Paid, so the Instagram message goes out straight away
-    if (path === "/api/nudge") { ctx.waitUntil(tooMany(req, env, "nudge").then((over) => over ? null : igStatusDms(env).then(() => igReminders(env))).catch(() => {})); return secure(new Response(null, { status: 204, headers: { "cache-control": "no-store", "access-control-allow-origin": "*" } })); }
+    if (path === "/api/nudge") { ctx.waitUntil(tooMany(req, env, "nudge").then((over) => over ? null : statusMails(env, ACC).catch(() => {}).then(() => igStatusDms(env)).then(() => igReminders(env))).catch(() => {})); return secure(new Response(null, { status: 204, headers: { "cache-control": "no-store", "access-control-allow-origin": "*" } })); }
     return secure(await route(req, env));
   },
   async scheduled(event, env, ctx) {
     if (new Date().getMinutes() === 0) ctx.waitUntil(igLog(env, "cron", event.cron));
-    if (event.cron === "* * * * *") { ctx.waitUntil(tickIfDue(env)); ctx.waitUntil(igEnsureSubscribed(env)); return; }
+    if (event.cron === "* * * * *") { ctx.waitUntil(tickIfDue(env)); ctx.waitUntil(igEnsureSubscribed(env)); if (accountsOn(env)) ctx.waitUntil(statusMails(env, ACC).catch(() => {})); if (updatesOn(env)) ctx.waitUntil(sendNews(env).catch(() => {}).then(() => sendOffers(env)).catch(() => {})); return; }
     ctx.waitUntil(refreshIgToken(env));
+    if (updatesOn(env)) ctx.waitUntil(cleanUpdates(env).catch(() => {}));
+    if (accountsOn(env)) ctx.waitUntil(cleanAccounts(env).catch(() => {}));
     ctx.waitUntil(env.DB.prepare("DELETE FROM hits WHERE reset < ?").bind(Date.now()).run().catch(() => {}));
   },
 };
@@ -1343,6 +1364,8 @@ async function route(req, env) {
         if ((url.pathname === "/api/push/subscribe" || url.pathname === "/api/push/unsubscribe") && req.method === "POST") return await apiPush(req, env, url, getEvent, TOKEN_RE, json);
         if (url.pathname === "/api/ig/webhook" && req.method === "GET") return await igWebhookVerify(url, env);
         if (url.pathname === "/api/ig/webhook" && req.method === "POST") return await igWebhook(req, env);
+        if (url.pathname.startsWith("/api/account/")) return await apiAccount(req, env, url.pathname.slice(13), ACC);
+        if (url.pathname.startsWith("/api/updates/")) return await apiUpdates(req, env, url.pathname.slice(13), { getEvent });
         // crew dashboard: login is rate-limited, every other call needs a valid session
         if (url.pathname.startsWith("/api/crew/") && req.method === "POST") {
           const action = url.pathname.slice(10);
@@ -1369,7 +1392,7 @@ async function route(req, env) {
     if (url.pathname === "/sitemap.xml") return sitemap(env);
 
     if (url.pathname === "/old" || url.pathname.startsWith("/old/")) return oldSite(req, env, url, { getEvent, tooMany, slowDown });
-    const own = /^\/home\/(en|it|er)(\.html)?$/.exec(url.pathname);
+    const own = /^\/home\/(?:app-)?(en|it|er)(\.html)?$/.exec(url.pathname);
     if (own) return Response.redirect(url.origin + { en: "/", it: "/italian", er: "/erasmus" }[own[1]], 301);
     // files of the new homepage: remembered for a year, but never a "not found" (during a rollout a file can be missing for a moment)
     if (url.pathname.startsWith("/home/")) {

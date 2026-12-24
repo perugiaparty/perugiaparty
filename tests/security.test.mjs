@@ -26,7 +26,7 @@ test("typing someone's Instagram on the PR page never gives their ticket", async
   assert.ok(!r.t.includes(V)); assert.equal((await all("SELECT 1 FROM pr")).length, 0);
 });
 test("the owner of a ticket can still ask to be a PR", async () => {
-  await guest(V, "NEW", "@giulia", "paid", 1); const r = await post("/api/pr/ask", { token: V }); assert.deepEqual([r.status, r.d.state, r.d.token], [200, "asked", V]);
+  await guest(V, "NEW", "@giulia", "paid", 1); const r = await post("/api/pr/ask", { token: V }); assert.deepEqual([r.status, r.d.state, r.d.token], [200, "ok", V]);
 });
 test("an unproven old request never opens someone's new ticket", async () => {
   await guest(OLD, "OLD", "@giulia", "requested", 0);

@@ -36,6 +36,7 @@
 <link rel="stylesheet" href="/fonts/fonts.css?v=1">
 <link rel="stylesheet" href="/site.css?v=20261108b">
 <script src="/notify.js?v=20261013g" defer></script>
+<script src="/off.js"></script>
 <style>
 /* hero */
 .hero{display:grid;grid-template-columns:1.25fr 1fr;gap:48px;align-items:center;padding-block:72px 80px}
@@ -799,6 +800,7 @@ const INVITE = (() => { const c = new URLSearchParams(location.search).get("invi
 const PRREF = (() => { const c = (new URLSearchParams(location.search).get("pr") || "").toLowerCase(); return /^[a-z0-9]{1,20}$/.test(c) ? c : null; })();
 function reqNote(html, tone){ const n = $("req-note"); n.innerHTML = html; n.className = "req-note" + (tone ? " " + tone : ""); n.hidden = false; }
 async function setupInvite(ev){
+  if (window.ppOff && ppOff.note(reqNote)) return;
   if (PRREF) {
     try {
       const r = await fetch("/api/pr/who?pr=" + encodeURIComponent(PRREF)).then(x => x.json());
