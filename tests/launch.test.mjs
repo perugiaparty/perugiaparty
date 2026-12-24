@@ -18,7 +18,7 @@ const open = (key) => mf.dispatchFetch("https://perugiaparty.com/old", { method:
 if (process.env.NODE_TEST_CONTEXT) {
 before(() => boot()); after(() => mf.dispose());
 test("no event: the new homepage in every language, also while the old splash switch is on", async () => {
-  for (const [p, lang, words] of [["/", "en", "We’re back."], ["/italian", "it", "Siamo tornati."], ["/erasmus", "en", "We’re back."]]) {
+  for (const [p, lang, words] of [["/", "en", "New month"], ["/italian", "it", "Ogni mese"], ["/erasmus", "en", "Arriving"]]) {
     const r = await get(p); assert.equal(r.status, 200); assert.ok(r.t.includes(words), p); assert.ok(r.t.includes(`<html lang="${lang}"`)); assert.ok(r.t.includes(`rel="canonical" href="https://perugiaparty.com${p}"`), p); assert.match(r.h.get("cache-control"), /no-cache/);
     assert.ok(!/noindex|mockup|Marta|Valentin|data-req|"#"/i.test(r.t.replace(/href="#"(?= data-x)/g, "")), p + " " + (/.{40}(noindex|mockup|Marta|Valentin|data-req|"#").{40}/i.exec(r.t) || [])[0]);
   }
@@ -31,8 +31,8 @@ test("a missing file is never remembered, a real one is", async () => {
   const a = await get("/home/nothing.webp"), b = await get("/home/home.css?v=1"); assert.deepEqual([a.status, a.h.get("cache-control")], [404, "no-store"]); assert.equal(b.status, 200); assert.match(b.h.get("cache-control"), /immutable/);
 });
 test("an event is published: the pages with the request form are back, and the splash switch works again", async () => {
-  await DB.prepare("UPDATE event SET published = 1, requests_open = 1, splash = 0, tag = 'T', name = 'Test' WHERE id = 1").run(); const r = await get("/"); assert.ok(r.t.includes("/api/request")); assert.ok(!r.t.includes("We’re back."));
-  await DB.prepare("UPDATE event SET splash = 1 WHERE id = 1").run(); assert.ok((await get("/")).t.includes("maintenance")); await DB.prepare("UPDATE event SET published = 0, requests_open = 0 WHERE id = 1").run(); assert.ok((await get("/")).t.includes("We’re back."));
+  await DB.prepare("UPDATE event SET published = 1, requests_open = 1, splash = 0, tag = 'T', name = 'Test' WHERE id = 1").run(); const r = await get("/"); assert.ok(r.t.includes("/api/request")); assert.ok(!r.t.includes("New month"));
+  await DB.prepare("UPDATE event SET splash = 1 WHERE id = 1").run(); assert.ok((await get("/")).t.includes("maintenance")); await DB.prepare("UPDATE event SET published = 0, requests_open = 0 WHERE id = 1").run(); assert.ok((await get("/")).t.includes("New month"));
 });
 test("the double addresses go to the real ones", async () => { for (const [a, b] of [["/home/en", "/"], ["/home/it.html", "/italian"], ["/home/er", "/erasmus"]]) { const r = await get(a); assert.deepEqual([r.status, r.h.get("location")], [301, "https://perugiaparty.com" + b]); } });
 test("old website: closed without the key", async () => {
