@@ -11,3 +11,14 @@ CREATE TABLE crew_news (id INTEGER PRIMARY KEY AUTOINCREMENT, event TEXT NOT NUL
 CREATE TABLE push_subs (endpoint TEXT PRIMARY KEY, token TEXT NOT NULL, p256dh TEXT NOT NULL, auth TEXT NOT NULL, created_at INTEGER, last_ok INTEGER);
 INSERT INTO event (id, name, tag, starts_at, date_label, requests_open, published, turnstile_site_key, turnstile_secret, price_early) VALUES (1, 'Test Night', 'T27', '2027-02-01T23:00:00+01:00', '1 February', 1, 1, 'test-site-key', 'test-turnstile-secret', 10);
 CREATE UNIQUE INDEX pr_one ON pr (event, ig);
+CREATE TABLE crew_party (crew_id INTEGER NOT NULL, event TEXT NOT NULL, role TEXT, going TEXT, arrive TEXT, here_at INTEGER, PRIMARY KEY (crew_id, event));
+CREATE TABLE crew_spend (id INTEGER PRIMARY KEY AUTOINCREMENT, event TEXT NOT NULL, crew_id INTEGER, item TEXT, amount REAL, cat TEXT, shop TEXT, repaid INTEGER DEFAULT 0, created_at INTEGER, created_by INTEGER, repaid_at INTEGER);
+CREATE TABLE crew_need (id INTEGER PRIMARY KEY AUTOINCREMENT, event TEXT NOT NULL, item TEXT, qty TEXT, est REAL, cat TEXT, owner INTEGER, done INTEGER DEFAULT 0, done_by INTEGER, done_at INTEGER, created_at INTEGER, created_by INTEGER, kind TEXT DEFAULT 'buy', shop TEXT, phase TEXT, due TEXT, doff INTEGER, blocker INTEGER DEFAULT 0);
+CREATE TABLE crew_sess (token TEXT PRIMARY KEY, crew_id INTEGER NOT NULL, event TEXT, expires INTEGER);
+CREATE TABLE crew_note (crew_id INTEGER PRIMARY KEY, body TEXT, updated_at INTEGER);
+CREATE TABLE crew_shift (id INTEGER PRIMARY KEY AUTOINCREMENT, event TEXT NOT NULL, crew_id INTEGER NOT NULL, role TEXT, start TEXT, end TEXT, created_at INTEGER);
+CREATE TABLE crew_risk (id INTEGER PRIMARY KEY AUTOINCREMENT, event TEXT NOT NULL, risk TEXT, plan TEXT, created_at INTEGER);
+CREATE TABLE crew_decision (id INTEGER PRIMARY KEY AUTOINCREMENT, event TEXT NOT NULL, body TEXT, author TEXT, created_at INTEGER);
+CREATE TABLE crew_retro (crew_id INTEGER NOT NULL, event TEXT NOT NULL, good TEXT, bad TEXT, change TEXT, updated_at INTEGER, PRIMARY KEY (crew_id, event));
+CREATE TABLE plan (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, date_label TEXT, starts_at TEXT, doors TEXT, venue TEXT, venue_note TEXT, capacity INTEGER DEFAULT 0, status TEXT NOT NULL DEFAULT 'draft', shared INTEGER NOT NULL DEFAULT 0, money TEXT, created_at TEXT, updated_at TEXT);
+CREATE TABLE plan_job (id INTEGER PRIMARY KEY AUTOINCREMENT, plan_id INTEGER NOT NULL, title TEXT NOT NULL, who TEXT, note TEXT, sort INTEGER DEFAULT 0, done INTEGER NOT NULL DEFAULT 0, done_at TEXT, done_by TEXT);

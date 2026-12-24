@@ -215,7 +215,7 @@ const tz = { timeZone:"Europe/Rome" };
 const hhmm = t => t ? new Date(Number(t)).toLocaleTimeString("it-IT", { hour:"2-digit", minute:"2-digit", ...tz }) : "";
 const dayTime = t => t ? new Date(Number(t)).toLocaleString("it-IT", { day:"numeric", month:"short", hour:"2-digit", minute:"2-digit", ...tz }) : "";
 const TYPE = { early:"Early bird", normal:"Normal", late:"Late", special:"Special price", crew:"Crew" };
-let PW = null, SIGN = "", stream = null, track = null, scanning = false, busy = false, lastText = "", lastAt = 0, detector = null, wake = null, lastIn = null, vTimer = null;
+let ON = false, UNTIL = 0, SIGN = "", stream = null, track = null, scanning = false, busy = false, lastText = "", lastAt = 0, detector = null, wake = null, lastIn = null, vTimer = null;
 const ICON = {
   cam:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8a2 2 0 0 1 2-2h2l2-2h6l2 2h2a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><circle cx="12" cy="13" r="3.5"/></svg>',
   block:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M6 6l12 12"/></svg>',
@@ -236,7 +236,7 @@ async function api(path, body){
   if (!navigator.onLine) throw new DoorError("offline");
   let r;
   const ctl = new AbortController(); const to = setTimeout(() => ctl.abort(), 9000);
-  try { r = await fetch("/api/door/" + path, { method:"POST", headers:{ "content-type":"application/json" }, body: JSON.stringify({ password: PW, ...body }), signal: ctl.signal }); }
+  try { r = await fetch("/api/door/" + path, { method:"POST", headers:{ "content-type":"application/json" }, body: JSON.stringify(body || {}), signal: ctl.signal }); }
   catch (e) { throw new DoorError(e.name === "AbortError" ? "slow" : "offline"); }
   finally { clearTimeout(to); }
   const d = await r.json().catch(() => ({}));
@@ -274,6 +274,8 @@ const normCode = t => { const m = String(t || "").toUpperCase().match(/PP-?[A-Z0
 let LIST = null, QUEUE = [];
 try { QUEUE = JSON.parse(localStorage.getItem("pp_door_queue") || "[]"); } catch(e){ QUEUE = []; }
 try { LIST = JSON.parse(localStorage.getItem("pp_door_list") || "null"); } catch(e){ LIST = null; }
+// the guest list never stays on a phone after the event. Scans that still have to be sent do stay
+if (LIST && !(LIST.until > Date.now())) { LIST = null; try { localStorage.removeItem("pp_door_list"); } catch(e){} }
 const saveQ = () => { try { localStorage.setItem("pp_door_queue", JSON.stringify(QUEUE)); } catch(e){} showSync(); };
 const saveL = () => { try { localStorage.setItem("pp_door_list", JSON.stringify(LIST)); } catch(e){} };
 function showSync(){ const n = QUEUE.length; $("net").lastElementChild.innerHTML = (navigator.onLine ? "Online" : "Offline") + (n ? ` <em>· ${n}</em>` : ""); $("net").title = n ? n + " check-ins waiting to sync" : ""; }
@@ -286,10 +288,10 @@ function localFind(text){
   return tail.length === 1 ? tail[0] : tail.length > 1 ? { ambiguous: true } : null;
 }
 function localPut(g){ if (!LIST || !g || !g.code) return; const i = LIST.guests.findIndex(x => x.code === g.code); const v = { code: g.code, name: g.name, ig: (i >= 0 && LIST.guests[i].ig) || "", status: g.status, crew: g.crew, receipt: g.receipt, receipt_note: g.receipt_note || "", door_due: g.door_due || 0, paid_at: g.paid_at, in_at: g.in_at }; if (i >= 0) LIST.guests[i] = v; else LIST.guests.push(v); saveL(); }
-async function refreshList(){ try { const d = await api("list", {}); LIST = { tag: d.tag, at: d.at, guests: d.guests }; for (const q of QUEUE) { const g = LIST.guests.find(x => x.code === q.code); if (g && g.status === "paid") { g.status = "in"; g.in_at = q.at; } } saveL(); stats(d.stats); } catch(e){} }
+async function refreshList(){ try { const d = await api("list", {}); if (!ON) return; LIST = { tag: d.tag, at: d.at, until: UNTIL, guests: d.guests }; for (const q of QUEUE) { const g = LIST.guests.find(x => x.code === q.code); if (g && g.status === "paid") { g.status = "in"; g.in_at = q.at; } } saveL(); stats(d.stats); } catch(e){} }
 let syncing = false;
 async function syncQueue(){
-  if (syncing || !QUEUE.length || !navigator.onLine || !PW) return; syncing = true;
+  if (syncing || !QUEUE.length || !navigator.onLine || !ON) return; syncing = true;
   try {
     const items = QUEUE.slice(0, 100), d = await api("sync", { items });
     QUEUE = QUEUE.slice(items.length); saveQ(); stats(d.stats);
@@ -299,8 +301,8 @@ async function syncQueue(){
 }
 let timers = [];
 function startTimers(){ stopTimers();
-  timers.push(setInterval(() => { if (navigator.onLine && PW && !busy) api("stats", {}).then(d => stats(d.stats)).catch(x => { if (x.kind === "password" && PW) lock("The door password changed. Type the new one."); }); }, 12000));
-  timers.push(setInterval(() => { if (navigator.onLine && PW) refreshList(); }, 60000));
+  timers.push(setInterval(() => { if (UNTIL && Date.now() > UNTIL && navigator.onLine) return lock("The event is over."); if (navigator.onLine && ON && !busy) api("stats", {}).then(d => stats(d.stats)).catch(x => { if (x.kind === "password" && ON) lock("Type the door password again."); }); }, 12000));
+  timers.push(setInterval(() => { if (navigator.onLine && ON) refreshList(); }, 60000));
   timers.push(setInterval(syncQueue, 5000));
 }
 function stopTimers(){ timers.forEach(clearInterval); timers = []; }
@@ -308,8 +310,12 @@ addEventListener("online", () => { syncQueue(); showSync(); }); addEventListener
 
 /* ---------- login ---------- */
 function showLogin(msg){ document.body.classList.add("auth"); $("login").classList.remove("hide"); $("scan").classList.add("hide"); $("lockbtn").classList.add("hide"); $("lerr").textContent = msg || ""; setTimeout(() => $("pw").focus(), 50); }
-function lock(msg){ syncQueue(); PW = null; LIST = null; try { localStorage.removeItem("pp_door_pw"); localStorage.removeItem("pp_door_list"); } catch(e){} stopTimers(); stopCam(); showLogin(msg); }
-$("lockbtn").addEventListener("click", () => lock(""));
+function lock(msg){ ON = false; LIST = null; try { localStorage.removeItem("pp_door_on"); localStorage.removeItem("pp_door_list"); } catch(e){} stopTimers(); stopCam(); showLogin(msg); }
+// log out: first send what is still waiting. No internet? Then this phone logs out on the server as soon as it can
+async function logout(){ await syncQueue(); lock(QUEUE.length ? QUEUE.length + " check-ins still have to be sent. Log in again when you have internet." : ""); try { localStorage.setItem("pp_door_out", "1"); } catch(e){} await sayBye(); }
+async function sayBye(){ let o = null; try { o = localStorage.getItem("pp_door_out"); } catch(e){} if (!o || ON) return; try { await api("logout"); } catch(x){ if (x.kind !== "password") return; } try { localStorage.removeItem("pp_door_out"); } catch(e){} }
+addEventListener("online", sayBye);
+$("lockbtn").addEventListener("click", logout);
 const LOGINERR = {
   password: "Wrong password.",
   nopassword: "No door password set yet. Set it in the admin panel.",
@@ -322,15 +328,19 @@ $("login").addEventListener("submit", async e => {
   e.preventDefault();
   const pw = $("pw").value.trim();
   if (!pw) { $("lerr").textContent = "Type the door password first."; return; }
-  PW = pw; $("lbtn").disabled = true; $("lbtn").textContent = "Opening…"; $("lerr").textContent = "";
-  try { await enter(); try { localStorage.setItem("pp_door_pw", PW); } catch(e){} startCam(); }
-  catch (x) { PW = null; $("lerr").textContent = LOGINERR[x.kind] || "Couldn't open the scanner. Try again."; buzz([200]); }
+  $("lbtn").disabled = true; $("lbtn").textContent = "Opening…"; $("lerr").textContent = "";
+  try { await enter(pw); $("pw").value = ""; startCam(); }
+  catch (x) { $("lerr").textContent = LOGINERR[x.kind] || "Couldn't open the scanner. Try again."; buzz([200]); }
   finally { $("lbtn").disabled = false; $("lbtn").textContent = "Open scanner"; }
 });
-async function enter(){
-  const d = await api("login", {});
-  SIGN = d.sign || ""; $("evname").textContent = d.event || "PerugiaParty";
-  stats(d.stats);
+// with a password: open the scanner. Without: this phone is still logged in (the key is in a cookie this page cannot read)
+async function enter(pw){
+  const d = await api(pw ? "login" : "me", pw ? { password: pw } : {});
+  UNTIL = d.until; try { localStorage.setItem("pp_door_on", JSON.stringify({ until: d.until, event: d.event })); localStorage.removeItem("pp_door_out"); } catch(e){}
+  SIGN = d.sign || ""; open(d.event); stats(d.stats);
+}
+function open(name){
+  ON = true; $("evname").textContent = name || "PerugiaParty";
   document.body.classList.remove("auth"); $("login").classList.add("hide"); $("scan").classList.remove("hide"); $("lockbtn").classList.remove("hide");
   refreshList(); syncQueue(); startTimers(); showSync();
 }
@@ -375,7 +385,7 @@ $("torch").addEventListener("click", async () => {
 });
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) { stopCam(); }
-  else if (PW && !$("scan").classList.contains("hide")) { let c = null; try { c = localStorage.getItem("pp_door_cam"); } catch(e){} if (c) startCam(); }
+  else if (ON && !$("scan").classList.contains("hide")) { let c = null; try { c = localStorage.getItem("pp_door_cam"); } catch(e){} if (c) startCam(); }
 });
 async function keepAwake(){ try { if ("wakeLock" in navigator) wake = await navigator.wakeLock.request("screen"); } catch(e){} }
 function releaseWake(){ try { wake && wake.release(); } catch(e){} wake = null; }
@@ -525,10 +535,15 @@ $("manual").addEventListener("submit", e => {
 
 /* ---------- boot ---------- */
 (async () => {
-  try { PW = localStorage.getItem("pp_door_pw"); } catch(e){}
-  if (!PW) return showLogin();
-  try { await enter(); let cam = null; try { cam = localStorage.getItem("pp_door_cam"); } catch(e){} if (cam) startCam(); else camMsg("cam", "Ready", "", "Start scanning"); }
-  catch (x) { PW = null; if (x.kind === "password") { try { localStorage.removeItem("pp_door_pw"); } catch(e){} } showLogin(LOGINERR[x.kind] || ""); }
+  // older versions kept the password on the phone: remove it, use it one last time so nobody is thrown out
+  let old = null, on = null; try { old = localStorage.getItem("pp_door_pw"); localStorage.removeItem("pp_door_pw"); on = JSON.parse(localStorage.getItem("pp_door_on") || "null"); } catch(e){}
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {}); // so the scanner also opens without internet
+  if (!old && !(on && on.until > Date.now())) { showLogin(); return sayBye(); }
+  try {
+    try { await enter(old); }
+    catch (x) { if (!on || !LIST || !["offline", "slow", "server"].includes(x.kind)) throw x; UNTIL = on.until; open(on.event); } // no internet: go on with the saved list
+    let cam = null; try { cam = localStorage.getItem("pp_door_cam"); } catch(e){} if (cam) startCam(); else camMsg("cam", "Ready", "", "Start scanning"); }
+  catch (x) { if (x.kind === "password") lock(old ? LOGINERR.password : "Type the door password again."); else showLogin(LOGINERR[x.kind] || ""); }
 })();
 </script>
 </body>
