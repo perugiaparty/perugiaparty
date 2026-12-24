@@ -40,6 +40,15 @@ test("door password: guessing stops on every door address", async () => {
 test("the door itself is never slowed down by normal use", async () => {
   for (let i = 0; i < 45; i++) assert.equal((await post("/api/door/stats", { password: "right" })).status, 200);
 });
+test("one phone with an old password never shuts out the door team on the same wifi", async () => {
+  assert.equal((await post("/api/door/login", { password: "right" })).status, 200);
+  for (let i = 0; i < 40; i += 8) await Promise.all(Array.from({ length: 8 }, () => post("/api/door/stats", { password: "old" })));
+  assert.equal((await post("/api/door/stats", { password: "right" })).status, 200);
+});
+test("also on the wifi of the door, guessing stops", async () => {
+  await post("/api/door/login", { password: "right" }); await run("INSERT INTO hits (k, n, reset) SELECT replace(k, 'doorok:', 'doorteam:'), 300, ? FROM hits WHERE k LIKE 'doorok:%'", Date.now() + 6e5);
+  await post("/api/door/login", { password: "no" }); assert.equal((await post("/api/door/login", { password: "right" })).status, 429);
+});
 test("nobody can skip the request limit by typing the owner's Instagram", async () => {
   const s = []; for (let i = 0; i < 9; i++) s.push((await post("/api/request", { ig: "mattheovanderlee", name: "Spam Bot", age: true, rules: true })).status); assert.ok(s.includes(429));
 });

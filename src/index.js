@@ -106,7 +106,7 @@ function priceRange(ev) {
 }
 
 // ---- rate limits: stop bots and code-guessing (counts per IP, stored as a hash, never the IP itself) ----
-const LIMITS = { short: [30, 600], request: [6, 600], rerequest: [6, 600], login: [8, 600], invite: [40, 600], door: [20, 600], crew: [10, 600], crewsign: [5, 3600], tip: [60, 600], nudge: [30, 60], badhook: [5, 600] };
+const LIMITS = { short: [30, 600], request: [6, 600], rerequest: [6, 600], login: [8, 600], invite: [40, 600], door: [20, 600], doorteam: [300, 600], crew: [10, 600], crewsign: [5, 3600], tip: [60, 600], nudge: [30, 60], badhook: [5, 600] };
 async function hitKey(req, name) {
   const ip = req.headers.get("CF-Connecting-IP") || "local";
   const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("pp-rl|" + ip));
@@ -805,13 +805,22 @@ async function sha256hex(text) {
   return Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, "0")).join("");
 }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-// only wrong passwords count, so a busy door is never slowed down
+// only wrong passwords count, so a busy door is never slowed down. A connection that opened the scanner with the right
+// password in the last 12 hours gets more room: one phone with an old password must not shut out the team on that wifi
+async function doorLimit(req, env) {
+  try { return (await env.DB.prepare("SELECT 1 FROM hits WHERE k = ? AND reset > ?").bind(await hitKey(req, "doorok"), Date.now()).first()) ? "doorteam" : "door"; } catch (e) { return "door"; }
+}
+async function doorKnown(req, env) {
+  const until = Date.now() + 12 * 3600 * 1000;
+  try { await env.DB.prepare("INSERT INTO hits (k, n, reset) VALUES (?1, 1, ?2) ON CONFLICT(k) DO UPDATE SET reset = ?2").bind(await hitKey(req, "doorok"), until).run(); } catch (e) {}
+}
 async function doorAuth(body, env, req) {
   const ev = await getEvent(env);
   if (!ev || !ev.door_hash) return { error: json({ error: "No door password is set. Set one in the admin panel under Event & website." }, 403) };
   const pw = String(body.password || "");
-  if (await isLocked(req, env, "door")) return { error: slowDown() };
-  if (!pw || !sameText(await sha256hex(pw), String(ev.door_hash))) { const over = await tooMany(req, env, "door"); await sleep(800); return { error: over ? slowDown() : json({ error: "Wrong door password." }, 401) }; }
+  const limit = await doorLimit(req, env);
+  if (await isLocked(req, env, limit)) return { error: slowDown() };
+  if (!pw || !sameText(await sha256hex(pw), String(ev.door_hash))) { const over = await tooMany(req, env, limit); await sleep(800); return { error: over ? slowDown() : json({ error: "Wrong door password." }, 401) }; }
   return { ev };
 }
 function codeFrom(text) {
@@ -857,6 +866,7 @@ async function apiDoor(req, env, action) {
   let body; try { body = await req.json(); } catch { return json({ error: "Bad request" }, 400); }
   const { ev, error } = await doorAuth(body, env, req);
   if (error) return error;
+  if (action === "login") await doorKnown(req, env);
   if (action === "login") return json({ ok: true, event: ev.name, sign: ev.sign || "", stats: await doorStats(env, ev.tag) });
   if (action === "stats") return json({ stats: await doorStats(env, ev.tag) });
   // the guest list for this party, so the door keeps working when the internet drops

@@ -299,7 +299,7 @@ async function syncQueue(){
 }
 let timers = [];
 function startTimers(){ stopTimers();
-  timers.push(setInterval(() => { if (navigator.onLine && PW && !busy) api("stats", {}).then(d => stats(d.stats)).catch(() => {}); }, 12000));
+  timers.push(setInterval(() => { if (navigator.onLine && PW && !busy) api("stats", {}).then(d => stats(d.stats)).catch(x => { if (x.kind === "password" && PW) lock("The door password changed. Type the new one."); }); }, 12000));
   timers.push(setInterval(() => { if (navigator.onLine && PW) refreshList(); }, 60000));
   timers.push(setInterval(syncQueue, 5000));
 }
