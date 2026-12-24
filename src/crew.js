@@ -7,6 +7,7 @@
 // No totals, budget, ticket money, other people's spendings or price estimates ever leave the server here.
 
 import { sendPush } from "./push.js";
+import { sha, cookie, withCookie, fromHere } from "./session.js";
 
 const ITER = 100000;
 const SESSION_MS = 12 * 3600 * 1000;
@@ -23,6 +24,13 @@ function same(a, b) { if (a.length !== b.length) return false; let d = 0; for (l
 export async function crewHash(password, saltHex) {
   const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"]);
   return hex(await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt: unhex(saltHex), iterations: ITER }, key, 256));
+}
+// second lock with AUTH_SECRET, a key that is not in the database: a stolen database alone is not enough to guess passwords.
+// Old hashes (and new ones set in the admin panel) keep working and get the second lock at the next login
+async function crewLock(env, h) {
+  if (!env.AUTH_SECRET) return h;
+  const k = await crypto.subtle.importKey("raw", new TextEncoder().encode(env.AUTH_SECRET), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  return "k1:" + hex(await crypto.subtle.sign("HMAC", k, new TextEncoder().encode("crew|" + h)));
 }
 const normIg = (ig) => { const h = String(ig || "").trim().replace(/^@+/, "").replace(/^https?:\/\/(www\.)?instagram\.com\//i, "").replace(/[/?#].*$/, "").toLowerCase(); return h ? "@" + h : ""; };
 // same code shape the Instagram webhook already reads: PREFIX-XXXXXX
@@ -133,9 +141,21 @@ async function onCrew(env, crewId, tag) {
   return env.DB.prepare("SELECT c.id, c.name, c.user, c.lead, c.pr_mgr, p.role, p.going, p.arrive FROM crew c JOIN crew_party p ON p.crew_id = c.id WHERE c.id = ? AND p.event = ?").bind(crewId, tag).first();
 }
 
+// The key is only stored as a hash, together with the password of that moment: another password ends every session at once.
+const CREW = "__Host-pp_crew", KEY = /^([a-z0-9]{32})\.(\d{1,9})$/;
+const sessKey = async (env, token) => {
+  const m = KEY.exec(String(token || "")); if (!m) return null;
+  const c = await env.DB.prepare("SELECT pw_hash FROM crew WHERE id = ?").bind(Number(m[2])).first();
+  return c ? { id: Number(m[2]), key: "h:" + (await sha(m[1] + "|" + (c.pw_hash || ""))) } : null;
+};
+async function newSession(env, crewId, event, expires) {
+  const token = newToken() + "." + crewId, k = await sessKey(env, token);
+  await env.DB.prepare("INSERT INTO crew_sess (token, crew_id, event, expires) VALUES (?, ?, ?, ?)").bind(k.key, crewId, event, expires).run();
+  return token;
+}
 async function session(env, ev, token) {
-  if (!/^[a-z0-9]{32}$/.test(String(token || ""))) return null;
-  const s = await env.DB.prepare("SELECT * FROM crew_sess WHERE token = ?").bind(token).first();
+  const k = await sessKey(env, token); if (!k) return null;
+  const s = await env.DB.prepare("SELECT * FROM crew_sess WHERE token = ? AND crew_id = ?").bind(k.key, k.id).first();
   // event NULL = Matt's own remembered device (owner account only); otherwise the session is for this party only
   if (!s || s.expires < Date.now() || (s.event !== null && s.event !== ev.tag)) return null;
   return onCrew(env, s.crew_id, ev.tag);
@@ -220,6 +240,7 @@ async function state(env, ev, me) {
 }
 
 export async function apiCrew(req, env, action, { getEvent, json }) {
+  if (!fromHere(req)) return json({ error: "Not allowed." }, 403);
   let body; try { body = await req.json(); } catch { return json({ error: "Bad request" }, 400); }
   const ev = await getEvent(env);
   if (!ev || !ev.tag) return json({ error: "There is no party set up right now." }, 403);
@@ -237,7 +258,7 @@ export async function apiCrew(req, env, action, { getEvent, json }) {
     const salt = hex(crypto.getRandomValues(new Uint8Array(16)));
     const vcode = newCrewCode();
     await env.DB.prepare("INSERT INTO crew (name, user, salt, pw_hash, lead, created_at, ig, ig_ok, vcode, approved, notified) VALUES (?, ?, ?, ?, 0, ?, ?, 0, ?, 0, 0)")
-      .bind(name, user, salt, await crewHash(pw, salt), Date.now(), ig, vcode).run();
+      .bind(name, user, salt, await crewLock(env, await crewHash(pw, salt)), Date.now(), ig, vcode).run();
     return json({ ok: true, vcode, ig });
   }
 
@@ -247,28 +268,36 @@ export async function apiCrew(req, env, action, { getEvent, json }) {
     const c = user ? await env.DB.prepare("SELECT * FROM crew WHERE user = ?").bind(user).first() : null;
     // always do the slow hash, so a wrong username takes as long as a wrong password
     const h = await crewHash(pw, c && c.salt ? c.salt : "00".repeat(16));
-    if (!c || !c.pw_hash || !pw || !same(h, c.pw_hash)) { await sleep(600); return json({ error: "Wrong username or password." }, 401); }
+    const locked = await crewLock(env, h), old = !!(c && c.pw_hash) && !String(c.pw_hash).startsWith("k1:");
+    if (!c || !c.pw_hash || !pw || !same(old ? h : locked, c.pw_hash)) { await sleep(600); return json({ error: "Wrong username or password." }, 401); }
     // signed up themselves: first prove the Instagram, then wait for Matt
     if (c.vcode && Number(c.ig_ok) !== 1) return json({ error: "Confirm your Instagram first: send your code to @perugiaparty.", pending: "ig", vcode: c.vcode, ig: c.ig }, 403);
     if (Number(c.approved) !== 1) return json({ error: "Your Instagram is confirmed. Matt still has to approve you as crew. You'll get a DM when you're in.", pending: "approve" }, 403);
     const me = await onCrew(env, c.id, ev.tag);
     if (!me) return json({ error: "You're not on the crew for this party. Ask Matt to add you." }, 403);
-    const token = newToken(), now = Date.now();
+    const now = Date.now();
+    if (old && locked !== h) await env.DB.prepare("UPDATE crew SET pw_hash = ? WHERE id = ? AND pw_hash = ?").bind(locked, c.id, c.pw_hash).run();
     await env.DB.batch([
       env.DB.prepare("DELETE FROM crew_sess WHERE expires < ?").bind(now),
-      env.DB.prepare("INSERT INTO crew_sess (token, crew_id, event, expires) VALUES (?, ?, ?, ?)").bind(token, c.id, ev.tag, now + SESSION_MS),
       env.DB.prepare("UPDATE crew SET last_login = ? WHERE id = ?").bind(now, c.id),
     ]);
     // the owner (Matt) stays logged in on his own device; everyone else types the password every time
-    let device = null;
     if (Number(c.owner) === 1) {
-      device = newToken();
-      await env.DB.prepare("INSERT INTO crew_sess (token, crew_id, event, expires) VALUES (?, ?, NULL, ?)").bind(device, c.id, now + 90 * 864e5).run();
+      const until = now + 90 * 864e5;
+      return withCookie(json({ device: true, ...(await state(env, ev, me)) }), CREW, await newSession(env, c.id, null, until), (until - now) / 1000);
     }
-    return json({ token, device, ...(await state(env, ev, me)) });
+    return json({ token: await newSession(env, c.id, ev.tag, now + SESSION_MS), ...(await state(env, ev, me)) });
+  }
+  // the one-time pass from Matt's admin panel, and the key an older version kept on the phone: works once, then it is a cookie
+  if (action === "pass") {
+    const now = Date.now(), p = /^[a-z0-9]{32}$/.test(String(body.pass || "")) && (await env.DB.prepare("DELETE FROM crew_sess WHERE token = ? RETURNING crew_id, event, expires").bind(body.pass).first());
+    const me = p && p.expires > now && (p.event === null || p.event === ev.tag) && (await onCrew(env, p.crew_id, ev.tag));
+    if (!me) return json({ error: "Session ended. Log in again.", relogin: true }, 401);
+    return withCookie(json({ device: true, ...(await state(env, ev, me)) }), CREW, await newSession(env, p.crew_id, p.event, p.expires), (p.expires - now) / 1000);
   }
 
-  const me = await session(env, ev, body.token);
+  const byCookie = !body.token, key = byCookie ? (fromHere(req, true) ? cookie(req, CREW) : "") : body.token;
+  const me = await session(env, ev, key);
   if (!me) return json({ error: "Session ended. Log in again.", relogin: true }, 401);
   const lead = Number(me.lead) === 1;
   const tag = ev.tag, now = Date.now();
@@ -279,8 +308,8 @@ export async function apiCrew(req, env, action, { getEvent, json }) {
     case "state":
       return ok();
     case "logout":
-      await env.DB.prepare("DELETE FROM crew_sess WHERE token = ?").bind(body.token).run();
-      return json({ ok: true });
+      await env.DB.prepare("DELETE FROM crew_sess WHERE token = ?").bind((await sessKey(env, key)).key).run();
+      return byCookie ? withCookie(json({ ok: true }), CREW, "", 0) : json({ ok: true });
 
     case "pr_ok":
     case "pr_no": {

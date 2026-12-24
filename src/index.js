@@ -1,4 +1,5 @@
 import { pushTick, apiPush } from "./push.js";
+import { newKey, sha, cookie, withCookie, fromHere } from "./session.js";
 import { apiCrew, crewDm, crewApprovedDms, crewNewsPush } from "./crew.js";
 import { nameGender, ita } from "./names.js";
 import { oldSite } from "./old.js";
@@ -815,9 +816,23 @@ async function doorKnown(req, env) {
   const until = Date.now() + 12 * 3600 * 1000;
   try { await env.DB.prepare("INSERT INTO hits (k, n, reset) VALUES (?1, 1, ?2) ON CONFLICT(k) DO UPDATE SET reset = ?2").bind(await hitKey(req, "doorok"), until).run(); } catch (e) {}
 }
-async function doorAuth(body, env, req) {
+const DOOR = "__Host-pp_door";
+// until 14 hours after the start, so nobody is thrown out during the night. Opened long before the event: two days, to try it out
+function doorUntil(ev, now) {
+  const start = Date.parse(ev.starts_at || ""), H = 36e5;
+  return start > now + 72 * H ? now + 48 * H : Math.max(start + 14 * H || 0, now + 14 * H);
+}
+async function doorAuth(body, env, req, action) {
   const ev = await getEvent(env);
+  if (!fromHere(req)) return { error: json({ error: "Not allowed." }, 403) };
   if (!ev || !ev.door_hash) return { error: json({ error: "No door password is set. Set one in the admin panel under Event & website." }, 403) };
+  // the password only opens the scanner. After that every call uses the cookie
+  if (action !== "login") {
+    const k = cookie(req, DOOR), h = /^[0-9a-f]{64}$/.test(k) && fromHere(req, true) ? await sha(k) : "";
+    const s = h && (await env.DB.prepare("SELECT * FROM door_sess WHERE hash = ? AND expires_at > ?").bind(h, Date.now()).first());
+    if (!s || s.event !== ev.tag || !sameText(s.door_hash, String(ev.door_hash))) return { error: json({ error: "Log in to the door again." }, 401) };
+    return { ev, s };
+  }
   const pw = String(body.password || "");
   const limit = await doorLimit(req, env);
   if (await isLocked(req, env, limit)) return { error: slowDown() };
@@ -865,10 +880,22 @@ function doorView(g, ev) {
 }
 async function apiDoor(req, env, action) {
   let body; try { body = await req.json(); } catch { return json({ error: "Bad request" }, 400); }
-  const { ev, error } = await doorAuth(body, env, req);
+  const { ev, s, error } = await doorAuth(body, env, req, action);
   if (error) return error;
-  if (action === "login") await doorKnown(req, env);
-  if (action === "login") return json({ ok: true, event: ev.name, sign: ev.sign || "", stats: await doorStats(env, ev.tag) });
+  if (action === "login") {
+    const k = newKey(), now = Date.now(), until = doorUntil(ev, now), old = cookie(req, DOOR);
+    await doorKnown(req, env);
+    await env.DB.batch([
+      env.DB.prepare("DELETE FROM door_sess WHERE expires_at < ? OR door_hash <> ? OR hash = ?").bind(now, ev.door_hash, old ? await sha(old) : ""),
+      env.DB.prepare("INSERT INTO door_sess (hash, event, door_hash, created_at, expires_at) VALUES (?, ?, ?, ?, ?)").bind(await sha(k), ev.tag, ev.door_hash, now, until),
+    ]);
+    return withCookie(json({ ok: true, event: ev.name, sign: ev.sign || "", until, stats: await doorStats(env, ev.tag) }), DOOR, k, (until - now) / 1000);
+  }
+  if (action === "logout") {
+    await env.DB.prepare("DELETE FROM door_sess WHERE hash = ?").bind(s.hash).run();
+    return withCookie(json({ ok: true }), DOOR, "", 0);
+  }
+  if (action === "me") return json({ ok: true, event: ev.name, sign: ev.sign || "", until: s.expires_at, stats: await doorStats(env, ev.tag) });
   if (action === "stats") return json({ stats: await doorStats(env, ev.tag) });
   // the guest list for this party, so the door keeps working when the internet drops
   if (action === "list") {
@@ -1324,6 +1351,8 @@ async function route(req, env) {
           return await apiCrew(req, env, action, { getEvent, json });
         }
         if (url.pathname === "/api/door/login" && req.method === "POST") return await apiDoor(req, env, "login");
+        if (url.pathname === "/api/door/me" && req.method === "POST") return await apiDoor(req, env, "me");
+        if (url.pathname === "/api/door/logout" && req.method === "POST") return await apiDoor(req, env, "logout");
         if (url.pathname === "/api/door/check" && req.method === "POST") return await apiDoor(req, env, "check");
         if (url.pathname === "/api/door/checkin" && req.method === "POST") return await apiDoor(req, env, "checkin");
         if (url.pathname === "/api/door/stats" && req.method === "POST") return await apiDoor(req, env, "stats");
