@@ -1,6 +1,7 @@
 import { pushTick, apiPush } from "./push.js";
 import { apiCrew, crewDm, crewApprovedDms, crewNewsPush } from "./crew.js";
 import { nameGender, ita } from "./names.js";
+import { oldSite } from "./old.js";
 // PerugiaParty site worker: serves the static site and a small JSON API.
 // Guests only ever see their own record, looked up by a long random token.
 // All organizer actions happen in the private admin panel, never through this API.
@@ -957,6 +958,11 @@ async function homepage(req, env) {
   const u = new URL(req.url);
   let ev0 = null; try { ev0 = await getEvent(env); } catch (e) {}
   const pv = u.searchParams.get("preview");
+  // no event is open: the new homepage. As soon as an event is published, the pages with the request form are back
+  if (!(ev0 && Number(ev0.published) === 1)) {
+    const page = await env.ASSETS.fetch(new Request(new URL({ "/italian": "/home/it", "/erasmus": "/home/er" }[u.pathname] || "/home/en", u), { method: req.method }));
+    if (page.ok) { const h = new Headers(page.headers); h.set("cache-control", "no-cache"); return new Response(page.body, { status: 200, headers: h }); }
+  }
   if (!(ev0 && ev0.preview_key && pv && pv === ev0.preview_key)) {
     if (ev0 && Number(ev0.splash) === 1) {
       const soon = await env.ASSETS.fetch(new Request(new URL("/soon", u), req));
@@ -1333,6 +1339,9 @@ async function route(req, env) {
     if (url.pathname === "/llms.txt") return llmsTxt(env);
     if (url.pathname === "/sitemap.xml") return sitemap(env);
 
+    if (url.pathname === "/old" || url.pathname.startsWith("/old/")) return oldSite(req, env, url, { getEvent, tooMany, slowDown });
+    const own = /^\/home\/(en|it|er)(\.html)?$/.exec(url.pathname);
+    if (own) return Response.redirect(url.origin + { en: "/", it: "/italian", er: "/erasmus" }[own[1]], 301);
     if (url.pathname === "/index.html") return Response.redirect(url.origin + "/" + url.search, 301);
     if (url.pathname === "/it") return Response.redirect(new URL("/italian", url).toString(), 301);
     if (url.pathname === "/" || url.pathname === "/italian" || url.pathname === "/erasmus") return homepage(req, env);

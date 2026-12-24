@@ -1,0 +1,128 @@
+/* PerugiaParty — brand red / cream / black, taken from the logo. Single deliberate look. */
+:root{
+  --cream:#f4ead7;      /* soft cream, page ground */
+  --cream-2:#ebdec6;    /* raised cream surface */
+  --paper:#fbf5ea;      /* inputs */
+  --ink:#141210;        /* brand black */
+  --ink-2:#262220;
+  --red:#b90000;        /* logo red */
+  --red-deep:#8f0000;   /* red for small text on cream */
+  --muted:#6b5f52;      /* secondary text on cream */
+  --muted-dark:#b9ab98; /* secondary text on black */
+  --line:#d8c8ac;       /* hairlines on cream */
+  --f-display:"Bowlby One","Arial Black",Impact,sans-serif;
+  --f-body:"Figtree",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --f-mono:"DM Mono",ui-monospace,Menlo,Consolas,monospace;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{animation:none!important;transition:none!important}}
+body{margin:0;background:var(--cream);color:var(--ink);font-family:var(--f-body);font-size:17px;line-height:1.6}
+img{max-width:100%;display:block}
+.wrap{max-width:1080px;margin-inline:auto;padding-inline:20px}
+a{color:inherit}
+:focus-visible{outline:3px solid var(--red);outline-offset:3px;border-radius:4px}
+.eyebrow{font-family:var(--f-mono);font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+h1,h2,h3{font-family:var(--f-display);font-weight:400;line-height:1;margin:0;text-wrap:balance;overflow-wrap:break-word}
+h2{font-size:clamp(36px,6vw,60px)}
+h3{font-size:22px;line-height:1.15}
+p{margin:0}
+[hidden]{display:none!important}
+
+header.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:10;background:var(--ink);color:var(--cream)}
+header.top .wrap{display:flex;align-items:center;justify-content:space-between;gap:16px;padding-block:12px}
+.mark{font-family:var(--f-display);font-size:21px;text-decoration:none;display:inline-flex;align-items:center}
+.mark img{height:32px;width:auto;display:block}
+.foot-mark{height:44px;width:auto;display:block;margin-bottom:22px}
+.mark span{color:#ff4a3d} /* readable red on black */
+nav{display:flex;gap:20px;align-items:center;flex-wrap:wrap}
+nav a{text-decoration:none;font-size:15px;color:var(--muted-dark)}
+nav a:hover{color:var(--cream)}
+@media (max-width:640px){header nav{gap:14px}header nav a:not(.btn):not(.keep){display:none}header nav a.keep{font-size:14px}}
+@media (max-width:420px){header .mark img{height:27px}header .mark{font-size:19px}header nav{gap:12px}header .btn{padding:8px 13px;font-size:14px}}
+@media (max-width:360px){header .mark img{height:23px}header .mark{font-size:17px}header nav{gap:10px}}
+header nav{flex-wrap:nowrap}
+header .btn{white-space:nowrap}
+@media (max-width:380px){header nav a.keep{display:none}}
+
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;font-family:var(--f-body);font-weight:700;font-size:15px;border-radius:999px;padding:12px 22px;border:2px solid var(--red);background:var(--red);color:var(--cream);text-decoration:none;cursor:pointer;transition:transform .15s ease}
+.btn:hover{transform:translateY(-1px);filter:brightness(1.08)}
+.btn:disabled{opacity:.5;cursor:wait;transform:none}
+.btn.ink{background:var(--ink);border-color:var(--ink)}
+.btn.outline{background:transparent;color:var(--ink);border-color:var(--ink)}
+header .btn{padding:8px 16px}
+
+.sec{padding-block:80px}
+.sec-head{display:flex;justify-content:space-between;align-items:end;gap:20px;flex-wrap:wrap;margin-bottom:40px}
+.sec-head p{max-width:46ch;color:var(--muted)}
+.sec-head p a{color:var(--red-deep);font-weight:700}
+
+input,select,textarea{font:inherit;font-size:16px;color:var(--ink);background:var(--paper);border:1.5px solid var(--line);border-radius:12px;padding:11px 13px;width:100%}
+input::placeholder,textarea::placeholder{color:#9a8c7c}
+input:focus,select:focus,textarea:focus{border-color:var(--red);outline:none;box-shadow:0 0 0 3px rgba(185,0,0,.14)}
+label{font-size:14px;font-weight:700}
+label small{font-weight:400;color:var(--muted)}
+
+.toast{font-family:var(--f-mono);font-size:13px;min-height:1.4em}
+
+/* notifications (notify.js): one compact row */
+.pp-notes{position:fixed;left:50%;top:calc(70px + env(safe-area-inset-top,0px));transform:translateX(-50%);z-index:100;display:grid;justify-items:center;gap:8px;width:min(480px,calc(100% - 24px));pointer-events:none}
+.pp-note{pointer-events:auto;display:flex;align-items:center;gap:10px;max-width:100%;background:var(--ink);color:var(--cream);border-radius:999px;padding:7px 6px 7px 8px;box-shadow:0 10px 30px rgba(20,18,16,.28);opacity:0;transform:translateY(-8px);transition:opacity .2s,transform .2s}
+.pp-note.in{opacity:1;transform:none}
+.pp-note-icon{flex:none;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:13px;line-height:1;background:var(--muted-dark);color:var(--ink)}
+.pp-note-text{min-width:0;font-size:14px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pp-note-act{flex:none;font:inherit;font-size:13px;font-weight:700;background:var(--cream);color:var(--ink);border:0;border-radius:999px;padding:4px 11px;cursor:pointer}
+.pp-note-x{flex:none;background:transparent;border:0;color:var(--muted-dark);font-size:18px;line-height:1;width:24px;height:24px;cursor:pointer;border-radius:50%}
+.pp-note-x:hover{color:var(--cream)}
+/* brand colours only: black = done, red = error, cream = check something */
+.pp-note.ok,.pp-note.info{background:var(--ink);color:var(--cream)}
+.pp-note.ok .pp-note-icon,.pp-note.info .pp-note-icon{background:var(--red);color:var(--cream)}
+.pp-note.error{background:var(--red);color:var(--cream)}
+.pp-note.error .pp-note-icon{background:var(--cream);color:var(--red)}
+.pp-note.warn{background:var(--cream);color:var(--ink);border:2px solid var(--ink)}
+.pp-note.warn .pp-note-icon{background:var(--ink);color:var(--cream)}
+.pp-note.error .pp-note-x,.pp-note.ok .pp-note-x{color:inherit;opacity:.7}
+.pp-note.warn .pp-note-x{color:var(--ink)}
+.pp-note .pp-note-icon{background:rgba(255,255,255,.25);color:inherit}
+.pp-note.warn .pp-note-icon{background:rgba(20,18,16,.15)}
+.pp-note .pp-note-x{color:inherit;opacity:.75}.pp-note .pp-note-x:hover{color:inherit;opacity:1}
+.pp-note .pp-note-act{background:rgba(255,255,255,.92);color:#141210}
+/* form fields with a problem */
+.has-error input,.has-error textarea,input.has-error,input[aria-invalid="true"],textarea[aria-invalid="true"]{border-color:var(--red)!important;box-shadow:0 0 0 3px rgba(185,0,0,.14)}
+.check.has-error{color:var(--red-deep)}
+.check.has-error input{outline:2px solid var(--red);outline-offset:2px}
+/* full error states inside a page */
+.oops{display:grid;gap:14px;justify-items:center;text-align:center;padding:48px 8px}
+.oops .big{font-family:var(--f-display);font-size:clamp(84px,24vw,150px);line-height:.9;color:var(--red)}
+.oops h1{font-size:clamp(34px,8vw,56px)}
+.oops p{color:var(--muted);max-width:42ch}
+.oops .acts{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:6px}
+
+footer{background:var(--ink);color:var(--cream)}
+footer .wrap{padding-block:44px 40px;display:grid;grid-template-columns:auto 1fr;gap:14px 32px;align-items:center}
+footer .foot-mark{height:34px;margin:0}
+footer .sign{grid-column:1/-1;grid-row:2;font-family:var(--f-body);font-size:14px;line-height:1.5;color:var(--muted-dark);max-width:none;margin:0}
+footer .sign span{color:var(--muted-dark)}
+footer .meta{display:contents}
+footer .meta > p{grid-column:1/-1;grid-row:3;font-size:12px;color:#6f665c;margin:0}
+footer nav{grid-column:2;grid-row:1;justify-self:end;margin:0;gap:22px}
+footer nav a{font-size:14px;color:#cfc3ae}
+@media (max-width:640px){footer nav{gap:18px}footer nav a{display:inline-block;padding:7px 0}footer .wrap{grid-template-columns:1fr}footer nav{grid-column:1;grid-row:auto;justify-self:start;gap:16px}footer .sign{grid-row:auto}footer .meta > p{grid-row:auto}}
+
+/* phones: keep the bar with the logo, only one button (Request a place / My ticket) */
+@media (max-width:640px){
+  header.top nav a:not(.btn){display:none!important}
+  header.top .btn{padding:9px 16px;font-size:14px}
+}
+
+.pp-note.ok,.pp-note.info{padding-left:16px}
+
+/* every button feels pressed */
+.btn{transition:transform .12s ease,background-color .2s,color .2s,border-color .2s}
+.btn:active{transform:scale(.97)}
+@media (prefers-reduced-motion: reduce){.btn:active{transform:none}}
+/* anchor links land just below the sticky header; "Request a place" lands on the form's title */
+html{scroll-padding-top:calc(var(--hdr,64px) + 14px)}
+#request{scroll-margin-top:-80px}
+@media (max-width:640px){#request{scroll-margin-top:-56px}}

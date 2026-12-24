@@ -42,3 +42,6 @@
 
 /posters/*
   Cache-Control: public, max-age=604800
+
+/home/*
+  Cache-Control: public, max-age=31536000, immutable
