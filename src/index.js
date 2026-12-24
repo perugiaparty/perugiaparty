@@ -1342,6 +1342,11 @@ async function route(req, env) {
     if (url.pathname === "/old" || url.pathname.startsWith("/old/")) return oldSite(req, env, url, { getEvent, tooMany, slowDown });
     const own = /^\/home\/(en|it|er)(\.html)?$/.exec(url.pathname);
     if (own) return Response.redirect(url.origin + { en: "/", it: "/italian", er: "/erasmus" }[own[1]], 301);
+    // files of the new homepage: remembered for a year, but never a "not found" (during a rollout a file can be missing for a moment)
+    if (url.pathname.startsWith("/home/")) {
+      const r = await env.ASSETS.fetch(req), h = new Headers(r.headers); h.set("cache-control", r.ok || r.status === 304 ? "public, max-age=31536000, immutable" : "no-store");
+      return new Response(r.body, { status: r.status, headers: h });
+    }
     if (url.pathname === "/index.html") return Response.redirect(url.origin + "/" + url.search, 301);
     if (url.pathname === "/it") return Response.redirect(new URL("/italian", url).toString(), 301);
     if (url.pathname === "/" || url.pathname === "/italian" || url.pathname === "/erasmus") return homepage(req, env);

@@ -27,6 +27,9 @@ test("every picture, style and link of the new homepage exists", async () => {
   for (const p of ["/", "/italian", "/erasmus"]) { const { t } = await get(p), css = fs.readFileSync(PUB + "/home/home.css", "utf8");
     for (const [, u] of [...t.matchAll(/(?:src|href)="(\/[^"#?]*)/g), ...css.matchAll(/url\(["']?(\/[^"')?]+)/g)]) assert.ok([200, 301].includes((await get(u)).status), u); }
 });
+test("a missing file is never remembered, a real one is", async () => {
+  const a = await get("/home/nothing.webp"), b = await get("/home/home.css?v=1"); assert.deepEqual([a.status, a.h.get("cache-control")], [404, "no-store"]); assert.equal(b.status, 200); assert.match(b.h.get("cache-control"), /immutable/);
+});
 test("an event is published: the pages with the request form are back, and the splash switch works again", async () => {
   await DB.prepare("UPDATE event SET published = 1, requests_open = 1, splash = 0, tag = 'T', name = 'Test' WHERE id = 1").run(); const r = await get("/"); assert.ok(r.t.includes("/api/request")); assert.ok(!r.t.includes("We’re back."));
   await DB.prepare("UPDATE event SET splash = 1 WHERE id = 1").run(); assert.ok((await get("/")).t.includes("maintenance")); await DB.prepare("UPDATE event SET published = 0, requests_open = 0 WHERE id = 1").run(); assert.ok((await get("/")).t.includes("We’re back."));

@@ -34,7 +34,7 @@ const pages = JSON.parse(Buffer.from(got[1], "base64").toString("utf8"));
 fs.rmSync(OUT, { recursive: true, force: true }); fs.mkdirSync(OUT, { recursive: true });
 const names = {}, files = (s) => s.replace(/data:(image|font|application)\/([a-z0-9+.-]+);base64,([A-Za-z0-9+/=]+)/g, (a, k, t, b) => {
   const buf = Buffer.from(b, "base64"), n = crypto.createHash("sha256").update(buf).digest("hex").slice(0, 12) + "." + ({ jpeg: "jpg", "svg+xml": "svg", "font-woff2": "woff2" }[t] || t);
-  if (!names[n]) { names[n] = buf.length; fs.writeFileSync(OUT + "/" + n, buf); } return "/home/" + n; });
+  if (!names[n]) { names[n] = buf.length; fs.writeFileSync(OUT + "/" + n, buf); } return "/home/" + n + "?v=2"; });
 // the look: without the rules that only belong to the panels
 let css = [...src.matchAll(/<style[^>]*>([^]*?)<\/style>/g)].map((m) => m[1]).slice(0, 1).join("\n").replace(/\/\*[^]*?\*\//g, "");
 const strip = (s) => { let r = "", i = 0; while (i < s.length) { const o = s.indexOf("{", i); if (o < 0) { r += s.slice(i); break; } let d = 1, e = o + 1; while (d && e < s.length) { if (s[e] === "{") d++; else if (s[e] === "}") d--; e++; }
