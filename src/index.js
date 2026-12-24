@@ -106,17 +106,19 @@ function priceRange(ev) {
 }
 
 // ---- rate limits: stop bots and code-guessing (counts per IP, stored as a hash, never the IP itself) ----
-const LIMITS = { short: [30, 600], request: [6, 600], rerequest: [6, 600], login: [8, 600], invite: [40, 600], door: [20, 600], crew: [10, 600], crewsign: [5, 3600], tip: [60, 600] };
-// Matt tests the site a lot: his own Instagram never hits the "too many tries" limit
-const TESTERS = ["@mattheovanderlee"];
-async function isTester(req) {
-  try { const b = await req.clone().json(); return TESTERS.includes("@" + String(b.ig || "").trim().replace(/^@+/, "").toLowerCase()); } catch (e) { return false; }
+const LIMITS = { short: [30, 600], request: [6, 600], rerequest: [6, 600], login: [8, 600], invite: [40, 600], door: [20, 600], crew: [10, 600], crewsign: [5, 3600], tip: [60, 600], nudge: [30, 60], badhook: [5, 600] };
+async function hitKey(req, name) {
+  const ip = req.headers.get("CF-Connecting-IP") || "local";
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("pp-rl|" + ip));
+  return name + ":" + Array.from(new Uint8Array(buf).slice(0, 10), (b) => b.toString(16).padStart(2, "0")).join("");
+}
+// already over the limit? looks only, counts nothing
+async function isLocked(req, env, name) {
+  try { const r = await env.DB.prepare("SELECT n, reset FROM hits WHERE k = ?").bind(await hitKey(req, name)).first(); return !!r && r.n > (LIMITS[name] || [30])[0] && r.reset > Date.now(); } catch (e) { return false; }
 }
 async function tooMany(req, env, name) {
   const [max, win] = LIMITS[name] || [30, 600];
-  const ip = req.headers.get("CF-Connecting-IP") || "local";
-  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("pp-rl|" + ip));
-  const k = name + ":" + Array.from(new Uint8Array(buf).slice(0, 10), (b) => b.toString(16).padStart(2, "0")).join("");
+  const k = await hitKey(req, name);
   const now = Date.now();
   try {
     const r = await env.DB.prepare(
@@ -466,10 +468,10 @@ async function igHandleDm(env, ev, igsid, text) {
 async function igWebhook(req, env) {
   const raw = await req.text();
   const ev = await getEvent(env);
-  await igLog(env, "post", raw.slice(0, 400));
   if (!ev || !ev.ig_app_secret || !ev.ig_token) { await igLog(env, "not-set-up", ""); return new Response("Not set up", { status: 503 }); }
   const sig = req.headers.get("x-hub-signature-256") || "";
-  if (!sameText(sig, "sha256=" + (await hmacHex(ev.ig_app_secret, raw)))) { await igLog(env, "bad-signature", sig.slice(0, 20)); return new Response("Bad signature", { status: 401 }); }
+  if (!sameText(sig, "sha256=" + (await hmacHex(ev.ig_app_secret, raw)))) { if (!(await tooMany(req, env, "badhook"))) await igLog(env, "bad-signature", ""); return new Response("Bad signature", { status: 401 }); }
+  await igLog(env, "post", raw.slice(0, 400));
   let body; try { body = JSON.parse(raw); } catch { return new Response("ok"); }
   for (const entry of body.entry || []) {
     // Meta sends messages either as entry.messaging[] or as entry.changes[{ field: "messages", value }]
@@ -651,8 +653,9 @@ async function apiRerequest(req, env) {
   if (await isBlocked(env, ig)) return json({ error: BLOCKED_MSG }, 403);
   const proven = g.status === "in" || Number(g.verified) === 1;
   const existing = await env.DB.prepare("SELECT token, verified FROM guests WHERE event = ? AND lower(ig) = ? AND status IN ('requested','waitlist','approved','paid','in') ORDER BY verified DESC LIMIT 1").bind(ev.tag, ig).first();
+  // an old request nobody confirmed proves nothing: it must never open a ticket that may be someone else's
+  if (existing && !proven) return json({ error: "This Instagram already has a request for this party. Log in with your code on your ticket page, or DM us." }, 409);
   if (existing && Number(existing.verified) === 1) return json({ ok: true, token: existing.token });
-  if (existing && !proven) return json({ ok: true, token: existing.token });
   const returning = await isReturner(env, ig, ev.tag);
   if (returnersOnly(ev) && !returning) return json({ error: "Early access is for guests who came before. Requests open for everyone soon." }, 409);
   const status = (await soldOut(env, ev)) ? "waitlist" : "requested";
@@ -688,20 +691,16 @@ async function prAsk(req, env) {
   let body = {};
   try { body = await req.json(); } catch (e) { return json({ error: "Bad request." }, 400); }
   const lang = body.lang === "it" ? "it" : "en";
-  let ig = normIg(body.ig || ""), name = clean(body.name || "", 60), token = null;
+  let ig = "", name = "", token = null;
   // from the ticket we already know who they are
   if (body.token && TOKEN_RE.test(String(body.token))) {
     const g = await env.DB.prepare("SELECT token, name, ig FROM guests WHERE token = ?").bind(String(body.token)).first();
     if (g) { ig = normIg(g.ig); name = clean(g.name, 60); token = g.token; }
   }
-  if (!ig || !name) return json({ error: say("Fill in your name and your Instagram.", lang) }, 400);
-  // being a PR starts with having a place: no request for this party, no application
-  if (!token) {
-    const g = await env.DB.prepare("SELECT token, name FROM guests WHERE event = ? AND lower(ig) = ? AND status IN ('requested','waitlist','approved','paid','in') ORDER BY verified DESC, created_at DESC LIMIT 1")
-      .bind(ev.tag, ig).first();
-    if (!g) return json({ need_place: true, error: say("Request your place first, then you can be a PR.", lang) }, 409);
-    token = g.token; name = clean(g.name, 60) || name;
-  }
+  // only with your own ticket link: an Instagram name is public, so it must never open a ticket or apply for someone else
+  if (!token || !ig || !name) return json({ need_place: true, error: say("Request your place first, then you can be a PR.", lang) }, 409);
+  const here = await env.DB.prepare("SELECT 1 FROM guests WHERE token = ? AND event = ? AND status IN ('requested','waitlist','approved','paid','in')").bind(token, ev.tag).first();
+  if (!here) return json({ need_place: true, error: say("Request your place first, then you can be a PR.", lang) }, 409);
   const row = await prRow(env, ev, ig);
   if (row && row.status !== "no") return json({ ok: true, token, state: row.status === "ok" ? "ok" : "asked" });
   await prApply(env, ev, ig, name, body.bring, body.who);
@@ -806,11 +805,13 @@ async function sha256hex(text) {
   return Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, "0")).join("");
 }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-async function doorAuth(body, env) {
+// only wrong passwords count, so a busy door is never slowed down
+async function doorAuth(body, env, req) {
   const ev = await getEvent(env);
   if (!ev || !ev.door_hash) return { error: json({ error: "No door password is set. Set one in the admin panel under Event & website." }, 403) };
   const pw = String(body.password || "");
-  if (!pw || (await sha256hex(pw)) !== ev.door_hash) { await sleep(800); return { error: json({ error: "Wrong door password." }, 401) }; }
+  if (await isLocked(req, env, "door")) return { error: slowDown() };
+  if (!pw || !sameText(await sha256hex(pw), String(ev.door_hash))) { const over = await tooMany(req, env, "door"); await sleep(800); return { error: over ? slowDown() : json({ error: "Wrong door password." }, 401) }; }
   return { ev };
 }
 function codeFrom(text) {
@@ -854,7 +855,7 @@ function doorView(g, ev) {
 }
 async function apiDoor(req, env, action) {
   let body; try { body = await req.json(); } catch { return json({ error: "Bad request" }, 400); }
-  const { ev, error } = await doorAuth(body, env);
+  const { ev, error } = await doorAuth(body, env, req);
   if (error) return error;
   if (action === "login") return json({ ok: true, event: ev.name, sign: ev.sign || "", stats: await doorStats(env, ev.tag) });
   if (action === "stats") return json({ stats: await doorStats(env, ev.tag) });
@@ -893,8 +894,10 @@ async function apiDoor(req, env, action) {
   if (action === "checkin") {
     if (g.event === ev.tag && g.status === "paid") {
       const now = Date.now();
-      await env.DB.prepare("UPDATE guests SET status='in', in_at=? WHERE token=? AND status='paid'").bind(now, g.token).run();
+      const c = await env.DB.prepare("UPDATE guests SET status='in', in_at=? WHERE token=? AND status='paid'").bind(now, g.token).run();
       g.status = "in"; g.in_at = now;
+      // another scanner was first: this ticket is already used
+      if (!(c.meta && c.meta.changes)) return json({ found: true, guest: doorView(g, ev), stats: await doorStats(env, ev.tag) });
       return json({ found: true, fresh: true, guest: doorView(g, ev), stats: await doorStats(env, ev.tag) });
     }
   }
@@ -1239,7 +1242,7 @@ export default {
     // backup for the minute timer: guests' pages poll every 20 s, so notifications still go out
     if (path === "/api/event" || path === "/api/ticket" || path === "/api/ig/webhook") ctx.waitUntil(tickIfDue(env).catch(() => {}));
     // the admin panel pings this right after Approve / Paid, so the Instagram message goes out straight away
-    if (path === "/api/nudge") { ctx.waitUntil(igStatusDms(env).then(() => igReminders(env)).catch(() => {})); return secure(new Response(null, { status: 204, headers: { "cache-control": "no-store", "access-control-allow-origin": "*" } })); }
+    if (path === "/api/nudge") { ctx.waitUntil(tooMany(req, env, "nudge").then((over) => over ? null : igStatusDms(env).then(() => igReminders(env))).catch(() => {})); return secure(new Response(null, { status: 204, headers: { "cache-control": "no-store", "access-control-allow-origin": "*" } })); }
     return secure(await route(req, env));
   },
   async scheduled(event, env, ctx) {
@@ -1279,10 +1282,9 @@ async function route(req, env) {
     if (url.pathname.startsWith("/api/")) {
       try {
         if (url.pathname === "/api/event" && req.method === "GET") return await apiEvent(env);
-        if (req.method === "POST" && url.pathname === "/api/request" && !(await isTester(req)) && (await tooMany(req, env, "request"))) return slowDown();
+        if (req.method === "POST" && url.pathname === "/api/request" && (await tooMany(req, env, "request"))) return slowDown();
         if (req.method === "POST" && url.pathname === "/api/rerequest" && (await tooMany(req, env, "rerequest"))) return slowDown();
         if (req.method === "POST" && url.pathname === "/api/login" && (await tooMany(req, env, "login"))) return slowDown();
-        if (req.method === "POST" && url.pathname === "/api/door/login" && (await tooMany(req, env, "door"))) return slowDown();
         if (url.pathname === "/api/invite" && (await tooMany(req, env, "invite"))) return slowDown();
         if (url.pathname === "/api/request" && req.method === "POST") return await apiRequest(req, env);
         if (url.pathname === "/api/ticket" && req.method === "GET") return await apiTicket(url, env);
