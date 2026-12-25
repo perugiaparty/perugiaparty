@@ -1,4 +1,4 @@
-// The new homepage and the saved old website, on the real Worker with an empty local database. TOOLS=<folder with node_modules/miniflare> node --test tests/launch.test.mjs
+// The website with and without an event, on the real Worker with an empty local database. TOOLS=<folder with node_modules/miniflare> node --test tests/launch.test.mjs
 import { test, before, after } from "node:test"; import assert from "node:assert/strict";
 import fs from "node:fs"; import path from "node:path"; import { createRequire } from "node:module"; import { fileURLToPath } from "node:url";
 const HERE = path.dirname(fileURLToPath(import.meta.url)), src = path.join(HERE, "../src"), PUB = path.join(HERE, "../public");
@@ -14,7 +14,6 @@ export const boot = async (port) => {
   await DB.prepare("UPDATE event SET published = 0, requests_open = 0, splash = 1, preview_key = ? WHERE id = 1").bind(KEY).run(); return { mf, DB };
 };
 const get = async (p, h = {}) => { const r = await mf.dispatchFetch("https://perugiaparty.com" + p, { headers: h, redirect: "manual" }); return { status: r.status, h: r.headers, t: await r.text() }; };
-const open = (key) => mf.dispatchFetch("https://perugiaparty.com/old", { method: "POST", redirect: "manual", headers: { "content-type": "application/x-www-form-urlencoded", "cf-connecting-ip": "10.1.1." + key.length }, body: new URLSearchParams({ key }).toString() });
 if (process.env.NODE_TEST_CONTEXT) {
 before(() => boot()); after(() => mf.dispose());
 test("no event: the new homepage in every language, also while the old splash switch is on", async () => {
@@ -45,23 +44,25 @@ test("shared links show the new share picture and text", async () => {
 test("a missing file is never remembered, a real one is", async () => {
   const a = await get("/home/nothing.webp"), b = await get("/home/home.css?v=1"); assert.deepEqual([a.status, a.h.get("cache-control")], [404, "no-store"]); assert.equal(b.status, 200); assert.match(b.h.get("cache-control"), /immutable/);
 });
-test("an event is published: the pages with the request form are back, and the splash switch works again", async () => {
-  await DB.prepare("UPDATE event SET published = 1, requests_open = 1, splash = 0, tag = 'T', name = 'Test' WHERE id = 1").run(); const r = await get("/"); assert.ok(r.t.includes("/api/request")); assert.ok(!r.t.includes("New month"));
-  await DB.prepare("UPDATE event SET splash = 1 WHERE id = 1").run(); assert.ok((await get("/")).t.includes("maintenance")); await DB.prepare("UPDATE event SET published = 0, requests_open = 0 WHERE id = 1").run(); assert.ok((await get("/")).t.includes("New month"));
-});
 test("the double addresses go to the real ones", async () => { for (const [a, b] of [["/home/en", "/"], ["/home/it.html", "/italian"], ["/home/er", "/erasmus"]]) { const r = await get(a); assert.deepEqual([r.status, r.h.get("location")], [301, "https://perugiaparty.com" + b]); } });
-test("old website: closed without the key", async () => {
-  assert.match((await get("/old")).t, /Paste the preview link/);
-  for (const p of ["/old/", "/old/home", "/old/crew.html", "/old/site.css", "/old/%68ome", "/old//home"]) for (const h of [{}, { cookie: "__Secure-pp_old=" + "0".repeat(64) }]) { const r = await get(p, h); assert.ok(p === "/old/" ? /Paste/.test(r.t) : r.status === 302, p + r.status); }
-  for (const k of ["", "x", KEY + "x", KEY.slice(1), "undefined", "null"]) { const r = await open(k); assert.equal(r.status, 403); assert.equal(r.headers.get("set-cookie"), null); }
+const EV = (x = {}) => { const v = { published: 1, requests_open: 1, splash: 0, tag: "T", name: "Test <b>&", starts_at: "2027-05-07T22:00:00+02:00", doors: "22:00", poster: null, capacity: null, turnstile_site_key: null, turnstile_secret: null, ...x }; return DB.prepare("UPDATE event SET " + Object.keys(v).map((k) => k + " = ?").join(", ") + " WHERE id = 1").bind(...Object.values(v)).run(); };
+const PAGES = ["/", "/italian", "/erasmus"];
+test("an event is published: the same new homepage, with its name, date and the sign-up window", async () => {
+  await EV(); for (const p of PAGES) { const r = await get(p), it = p === "/italian"; assert.equal(r.status, 200); assert.ok(r.t.includes("/home/home.css"), p); assert.match(r.t, /data-ev="open"/); assert.ok(r.t.includes("Test &lt;b&gt;&amp;") && !r.t.includes("Test <b>&"), "name is escaped"); assert.ok(r.t.includes(it ? "Venerdì 7 maggio, 22:00" : "Friday 7 May, 22:00")); assert.match(r.t, /<dialog id="su"/); assert.ok(!r.t.includes('<form class="nl"')); assert.ok(!/data-notify[^>]*href="#(?!sign-up)/.test(r.t)); assert.match(r.t, /"@type":"Event"/); assert.ok(!/€\s?\d|\d\s?€/.test(r.t)); assert.equal(r.h.get("etag"), null); }
 });
-test("old website: opens with the key or the whole preview link, and every page and file is there", async () => {
-  for (const v of [KEY, "https://perugiaparty.com/?preview=" + KEY]) assert.equal((await open(v)).status, 303);
-  const c = (await open(KEY)).headers.get("set-cookie"); assert.match(c, /HttpOnly; Secure; SameSite=Lax/); assert.ok(!c.includes(KEY)); const h = { cookie: c.split(";")[0] };
-  const list = (await get("/old/", h)).t, pages = [...list.matchAll(/href="(\/old\/[^"]+)"/g)].map((m) => m[1]); assert.equal(pages.length, 14);
-  for (const p of pages) { const r = await get(p, h); assert.equal(r.status, 200, p); assert.match(r.h.get("x-robots-tag"), /noindex/); assert.match(r.h.get("content-security-policy"), /connect-src 'none'; form-action 'none'/);
-    for (const [, u] of r.t.matchAll(/(?:src|href)="(\/[a-z][^"#?]*)/g)) if (u !== "/favicon-v2.png") { assert.ok(u.startsWith("/old/"), p + " leaves to " + u); assert.equal((await get(u, h)).status, 200, p + " " + u); } }
+test("published but not open yet: the email field stays and there is no sign-up window", async () => { await EV({ requests_open: 0 }); for (const p of PAGES) { const { t } = await get(p); assert.match(t, /data-ev="soon"/); assert.match(t, /<form class="nl"/); assert.ok(!t.includes('<dialog id="su"')); assert.ok(t.includes(p === "/italian" ? "Le iscrizioni aprono presto" : "Sign-up opens soon")); } });
+test("sold out: the waitlist", async () => { await EV({ capacity: 1 }); await DB.prepare("INSERT INTO guests (token, event, name, ig, status, verified) VALUES ('fffffffffffffffffffffff1', 'T', 'A', 'a', 'paid', 1)").run(); const { t } = await get("/"); assert.ok(t.includes("Sold out")); assert.ok(t.includes("Join the waitlist")); await DB.prepare("DELETE FROM guests").run(); });
+test("poster: only from our own website", async () => { await EV({ poster: "https://evil.test/x.jpg" }); assert.ok(!(await get("/")).t.replace(/<script type="application\/ld[^]*?<\/script>/g, "").includes("evil.test")); await EV({ poster: "data:image/png;base64,iVBORw0KGgo=" }); assert.match((await get("/")).t, /class="qm poster"/); });
+test("spam protection shows only with both keys", async () => { await EV({ turnstile_site_key: "site-key-1" }); assert.ok(!(await get("/")).t.includes("site-key-1")); await EV({ turnstile_site_key: "site-key-1", turnstile_secret: "s3cret-x" }); const { t } = await get("/"); assert.ok(t.includes('data-key="site-key-1"')); assert.ok(!t.includes("s3cret-x")); });
+test("coming soon switch: hides the homepage, the preview link opens it, no event means no switch", async () => {
+  await EV({ splash: 1 }); assert.ok((await get("/")).t.includes("maintenance")); assert.ok((await get("/?preview=wrong")).t.includes("maintenance")); assert.ok((await get("/?preview=" + KEY)).t.includes('data-ev="open"')); await EV({ splash: 1, published: 0 }); assert.ok(!(await get("/")).t.includes("maintenance")); });
+test("sign-up from the window reaches the ticket page", async () => {
+  await EV({ name: "Test" }); const r = await mf.dispatchFetch("https://perugiaparty.com/api/request", { method: "POST", headers: { "content-type": "application/json", origin: "https://perugiaparty.com", "cf-connecting-ip": "10.9.9.9" }, body: JSON.stringify({ name: "Test Guest", ig: "new.guest", phone: "", intro: "", website: "", turnstile: "", age: true, rules: true, lang: "en" }) }), d = await r.json(); assert.equal(r.status, 200, JSON.stringify(d)); const k = await get("/api/ticket?t=" + d.token), j = JSON.parse(k.t); assert.deepEqual([j.status, j.verified, j.vcode], ["requested", false, d.vcode]); await DB.prepare("DELETE FROM guests").run(); });
+test("nothing of the old website is left", async () => {
+  for (const p of ["/old", "/old/home", "/old/site.css", "/fonts/fonts.css", "/brand/wordmark-2.png", "/posters/halcoween.jpg"]) assert.equal((await get(p)).status, 404, p);
+  for (const [a, b] of [["/italian.html", "/italian"], ["/erasmus.html", "/erasmus"], ["/index.html?pr=anna", "/?pr=anna"]]) { const r = await get(a); assert.deepEqual([r.status, r.h.get("location")], [301, "https://perugiaparty.com" + b]); }
+  const all = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((f) => f.isDirectory() ? all(path.join(d, f.name)) : [path.join(d, f.name)]);
+  for (const f of all(PUB).filter((f) => /\.(html|css|js)$/.test(f) && !/vendor/.test(f))) { const s = fs.readFileSync(f, "utf8"), hit = /figtree|wordmark-|fonts\.css|\/ill\/|\/posters\/|#f4ead7|#141210|\/#(request|nights)\b/i.exec(s); assert.ok(!hit, f + " " + (hit || [])[0]); }
 });
-test("old website: no key in the database means closed for everyone", async () => { await DB.prepare("UPDATE event SET preview_key = NULL WHERE id = 1").run(); assert.equal((await open("")).status, 403); assert.equal((await open("null")).status, 403); });
-test("guessing the key stops", async () => { const s = []; for (let i = 0; i < 40; i++) s.push((await open("wrong")).status); assert.ok(s.includes(429)); });
+test("every page: its files and links exist", async () => { await EV({ name: "Test" }); for (const p of ["/ticket", "/biglietto", "/pr", "/photos", "/nothing", "/soon", "/privacy", "/terms", "/termini", "/crew", "/door"]) { const { t } = await get(p); for (const [, u] of t.replace(/<script[^]*?<\/script>/g, (x) => x.slice(0, x.indexOf(">") + 1)).matchAll(/(?:src|href)="(\/[^"#?$]*)/g)) assert.ok([200, 301, 307].includes((await get(u)).status), p + " " + u); } });
 }

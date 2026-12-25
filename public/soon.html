@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>PerugiaParty · Back soon</title>
-<meta name="description" content="Private student parties in Perugia. The website is down for maintenance.">
-<meta name="theme-color" content="#141210">
+<meta name="description" content="Student events in Perugia. The website is down for maintenance.">
+<meta name="theme-color" content="#090909">
 <link rel="canonical" href="https://perugiaparty.com/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="PerugiaParty">
@@ -17,40 +17,38 @@
 <link rel="icon" type="image/png" sizes="48x48" href="/favicon-v2.png">
 <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<link rel="preload" href="/fonts/figtree-400.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="/fonts/bowlby-400.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/fonts/fonts.css?v=1">
-<link rel="stylesheet" href="/site.css?v=20261108b">
+<link rel="preload" href="/fonts/syne-400-800.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/site.css?v=20261225a">
 <style>
 html,body{height:100%}
 body{background:var(--ink);color:var(--cream);display:flex;flex-direction:column;min-height:100svh;overflow-x:hidden}
 .bar{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:calc(14px + env(safe-area-inset-top,0px)) 20px 14px;max-width:1080px;width:100%;margin-inline:auto}
 .bar .mark{font-family:var(--f-display);font-size:21px;text-decoration:none;color:var(--cream)}
-.bar .mark span{color:#ff4a3d}
+.bar .mark span{color:#e01212}
 .bar .mark img{height:32px;width:auto;display:block}
-.bar a.mine{font-size:14px;font-weight:700;color:var(--cream);text-decoration:none;border:1.5px solid #4a423b;border-radius:999px;padding:8px 16px;white-space:nowrap}
+.bar a.mine{font-size:14px;font-weight:700;color:var(--cream);text-decoration:none;border:1.5px solid #3a3a3a;border-radius:99px;padding:8px 16px;white-space:nowrap}
 .bar a.mine:hover{border-color:var(--cream)}
 html{overflow-x:hidden}
 main{flex:1;display:grid;place-items:center;padding:24px 20px 40px;position:relative;overflow:hidden}
 .glow{position:absolute;inset:auto 50% 10% auto;width:min(720px,140vw);aspect-ratio:1;transform:translateX(50%);background:radial-gradient(closest-side,rgba(185,0,0,.38),transparent 70%);pointer-events:none;filter:blur(10px)}
 .box{position:relative;max-width:760px;width:100%;display:grid;justify-items:center;text-align:center;gap:22px}
 .logo{width:min(240px,58vw);height:auto;transform:rotate(-4deg);filter:drop-shadow(0 18px 40px rgba(0,0,0,.5))}
-.kick{font-family:var(--f-mono);font-size:12px;letter-spacing:.2em;text-transform:uppercase;color:var(--muted-dark);display:inline-flex;align-items:center;gap:10px}
+.kick{font-family:var(--f-mono);font-size:14px;color:var(--muted-dark);display:inline-flex;align-items:center;gap:10px}
 h1{font-size:clamp(64px,16vw,150px);line-height:.92;letter-spacing:-.01em}
-h1 em{font-style:normal;color:#ff4a3d}
+h1 em{font-style:normal;color:#e01212}
 .lede{font-size:clamp(17px,2.4vw,20px);color:var(--muted-dark);max-width:38ch;line-height:1.5}
 .ev{display:grid;gap:14px;justify-items:center;margin-top:4px;width:100%}
 .ev .nm{font-family:var(--f-display);font-size:clamp(26px,5vw,38px);line-height:1}
-.ev .dt{font-family:var(--f-mono);font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted-dark)}
+.ev .dt{font-family:var(--f-mono);font-size:14px;color:var(--muted-dark)}
 .cd{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;width:min(420px,100%)}
 .cd div{background:var(--ink-2);border-radius:16px;padding:14px 4px 10px;display:grid;gap:2px}
 .cd b{font-family:var(--f-display);font-weight:400;font-size:clamp(28px,7vw,40px);line-height:1}
-.cd span{font-family:var(--f-mono);font-size:11px;letter-spacing:.14em;color:var(--muted-dark)}
+.cd span{font-family:var(--f-mono);font-size:14px;color:var(--muted-dark)}
 .acts{display:flex;gap:12px;flex-wrap:wrap;justify-content:center;margin-top:6px}
 .acts .btn{padding:14px 26px;font-size:16px}
-.acts .btn.ghost{background:transparent;border-color:#4a423b;color:var(--cream)}
+.acts .btn.ghost{background:transparent;border-color:#3a3a3a;color:var(--cream)}
 .acts .btn.ghost:hover{border-color:var(--cream)}
-.foot{display:flex;justify-content:center;gap:18px;padding:18px 20px calc(18px + env(safe-area-inset-bottom,0px));font-size:13px;color:var(--muted-dark)}
+.foot{display:flex;justify-content:center;gap:18px;padding:18px 20px calc(18px + env(safe-area-inset-bottom,0px));font-size:14px;color:var(--muted-dark)}
 .foot a{color:var(--muted-dark);text-decoration:none}
 .foot a:hover{color:var(--cream)}
 @media (max-width:480px){.acts{width:100%}.acts .btn{flex:1 1 100%}.box{gap:18px}}
@@ -58,14 +56,14 @@ h1 em{font-style:normal;color:#ff4a3d}
 </head>
 <body>
 <div class="bar">
-  <a class="mark" href="/"><img src="/brand/wordmark-2.png" alt="PerugiaParty" width="851" height="160"></a>
+  <a class="mark" href="/"><img src="/brand/logo.png" alt="PerugiaParty" width="360" height="256"></a>
 </div>
 <main>
   <div class="glow" aria-hidden="true"></div>
   <div class="box">
     <span class="kick">Perugia · 18+</span>
     <h1 id="title">Back<br><em>soon.</em></h1>
-    <p class="lede" id="text">The website is down for maintenance. The next party is announced on Instagram.</p>
+    <p class="lede" id="text">The website is down for maintenance. The next event is announced on Instagram.</p>
     <div class="acts">
       <a class="btn" href="https://www.instagram.com/perugiaparty/" target="_blank" rel="noopener">Follow @perugiaparty</a>
     </div>

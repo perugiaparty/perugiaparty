@@ -1,6 +1,6 @@
 // PerugiaParty app: works offline at the door and shows notifications.
-const CACHE = "pp-v3";
-const SHELL = ["/ticket.html", "/site.css", "/notify.js", "/vendor/qrcode.js", "/logo.png", "/icon-192.png"];
+const CACHE = "pp-v4";
+const SHELL = ["/ticket.html", "/site.css", "/notify.js", "/vendor/qrcode.js", "/brand/logo.png", "/icon-192.png", "/fonts/syne-400-800.woff2", "/fonts/anton-400.woff2"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));

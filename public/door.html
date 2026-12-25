@@ -10,14 +10,11 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="icon" type="image/png" sizes="48x48" href="/favicon-v2.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<link rel="preload" href="/fonts/figtree-400.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="/fonts/bowlby-400.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/fonts/fonts.css?v=1">
-<link rel="stylesheet" href="/site.css?v=20261108b">
+<link rel="stylesheet" href="/site.css?v=20261225a">
 <script src="/notify.js?v=20261013g" defer></script>
 <style>
 /* Door: scan, colour, next. Built for one hand, a dark room and loud music. */
-:root{--bg:#0e0c0b;--card:#1b1715;--card2:#241f1c;--hair:#2f2825;--go:#12a150;--go2:#0d7f3f;--warn:#ffd23f;--txt:#f4ead7;--soft:#b9ab98;--dim:#7d7064}
+:root{--bg:#090909;--card:#171717;--card2:#222;--hair:#333;--go:#12a150;--go2:#0d7f3f;--warn:#ffd23f;--txt:#fff;--soft:#c4c4c4;--dim:#8c8c8c}
 html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--txt);font-family:var(--f-body);overscroll-behavior:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 .app{min-height:100dvh;display:flex;flex-direction:column;max-width:520px;margin:0 auto;padding:calc(10px + env(safe-area-inset-top,0px)) 14px calc(12px + env(safe-area-inset-bottom,0px))}
@@ -60,7 +57,7 @@ body{margin:0;background:var(--bg);color:var(--txt);font-family:var(--f-body);ov
 .cam .brk i:nth-child(3){left:0;bottom:0;border-right:0;border-top:0;border-bottom-left-radius:22px}
 .cam .brk i:nth-child(4){right:0;bottom:0;border-left:0;border-top:0;border-bottom-right-radius:22px}
 .cam .line{position:absolute;left:10%;right:10%;height:3px;border-radius:3px;background:var(--red);box-shadow:0 0 16px 2px var(--red);animation:scan 2s ease-in-out infinite alternate}
-.cam .hint{position:absolute;left:0;right:0;bottom:16px;text-align:center;font-size:14px;font-weight:700;color:rgba(244,234,215,.9);text-shadow:0 1px 8px rgba(0,0,0,.6)}
+.cam .hint{position:absolute;left:0;right:0;bottom:16px;text-align:center;font-size:14px;font-weight:700;color:rgba(255,255,255,.9);text-shadow:0 1px 8px rgba(0,0,0,.6)}
 .cam.busy .line{animation-duration:.6s}
 .cam.idle .brk,.cam.idle .line,.cam.idle .hint,.cam.idle .shade{display:none}
 .cam .msg{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:26px;background:#050404}
@@ -72,7 +69,7 @@ body{margin:0;background:var(--bg);color:var(--txt);font-family:var(--f-body);ov
 .big-btn:active{transform:scale(.97)}
 .torch{position:absolute;right:12px;top:12px;width:44px;height:44px;border-radius:50%;border:0;background:rgba(0,0,0,.45);color:var(--txt);display:grid;place-items:center;cursor:pointer}
 .torch svg{width:20px;height:20px}
-.torch.on{background:var(--warn);color:#141210}
+.torch.on{background:var(--warn);color:#090909}
 
 /* manual code */
 .manual{display:flex;gap:8px;margin-top:10px}
@@ -111,7 +108,7 @@ body.auth .bar{display:none}
 .v{position:fixed;inset:0;z-index:30;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;gap:14px;padding:calc(30px + env(safe-area-inset-top,0px)) 24px calc(34px + env(safe-area-inset-bottom,0px));animation:vin .16s ease-out;cursor:pointer}
 .v.go{background:var(--go);color:#fff}
 .v.stop{background:var(--red);color:var(--txt)}
-.v.warn{background:var(--warn);color:#141210}
+.v.warn{background:var(--warn);color:#090909}
 .v .mark svg{width:104px;height:104px}
 .v.go .mark circle{fill:rgba(255,255,255,.16)}
 .v.go .mark path{fill:none;stroke:#fff;stroke-width:11;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:90;stroke-dashoffset:90;animation:draw .42s .05s cubic-bezier(.6,0,.2,1) forwards}
@@ -235,7 +232,7 @@ input,select,textarea,.login input,.manual input{border-radius:14px;border:1px s
 <script>
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const euro = n => n == null ? "" : "€" + (Number(n) % 1 ? Number(n).toFixed(2).replace(".", ",") : Number(n));
+const euro = n => n == null ? "" : (Number(n) % 1 ? Number(n).toFixed(2).replace(".", ",") : Number(n)) + "€";
 const tz = { timeZone:"Europe/Rome" };
 const hhmm = t => t ? new Date(Number(t)).toLocaleTimeString("it-IT", { hour:"2-digit", minute:"2-digit", ...tz }) : "";
 const dayTime = t => t ? new Date(Number(t)).toLocaleString("it-IT", { day:"numeric", month:"short", hour:"2-digit", minute:"2-digit", ...tz }) : "";
@@ -461,12 +458,12 @@ function offlineCheck(text){
 }
 function doorExtra(g){
   const note = g.receipt_note ? `<p class="give" style="font-size:22px;font-weight:800">${esc(g.receipt_note)}</p>` : "";
-  const due = Number(g.door_due) > 0 ? `<div class="paid" style="background:#f2b84b;color:#141210;margin-top:8px"><span>Da pagare alla porta</span><b>${esc(euro(g.door_due))}</b></div>` : "";
+  const due = Number(g.door_due) > 0 ? `<div class="paid" style="background:#f2b84b;color:#090909;margin-top:8px"><span>Da pagare alla porta</span><b>${esc(euro(g.door_due))}</b></div>` : "";
   return note + due;
 }
 function paidBox(g){
   // never show what the guest paid: the door only sees the venue's receipt amount, the same for everyone
-  const due = Number(g.door_due) > 0 ? `<div class="paid" style="background:#f2b84b;color:#141210;margin-top:8px"><span>Da pagare alla porta</span><b>${esc(euro(g.door_due))}</b></div>` : "";
+  const due = Number(g.door_due) > 0 ? `<div class="paid" style="background:#f2b84b;color:#090909;margin-top:8px"><span>Da pagare alla porta</span><b>${esc(euro(g.door_due))}</b></div>` : "";
   if (g.receipt != null) return `<div class="paid"><span>Scontrino</span><b>${esc(euro(g.receipt))}</b><span>${esc(g.receipt_note || "paid in advance")}</span></div>` + due;
   return `<div class="paid"><b>${g.crew ? "Crew" : "Paid"}</b><span>in advance</span></div>` + due;
 }

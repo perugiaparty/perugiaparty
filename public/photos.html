@@ -5,13 +5,11 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Photos · PerugiaParty</title>
 <meta name="robots" content="noindex, nofollow">
-<meta name="theme-color" content="#141210">
+<meta name="theme-color" content="#090909">
 <link rel="icon" type="image/png" sizes="48x48" href="/favicon-v2.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<link rel="preload" href="/fonts/figtree-400.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="/fonts/bowlby-400.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/fonts/fonts.css?v=1">
-<link rel="stylesheet" href="/site.css?v=20261108b">
+<link rel="preload" href="/fonts/syne-400-800.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/site.css?v=20261225a">
 <style>
 /* Party photos: only for people who signed up for that party. Same calm login as /ticket. */
 .ph{max-width:360px;margin:0 auto;text-align:center;padding:7vh 0 8vh}
@@ -24,29 +22,28 @@
 .albums{display:grid;gap:10px;margin-top:6px}
 .album{display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--ink);color:var(--cream);border-radius:20px;padding:20px 22px;text-decoration:none;font-family:var(--f-display);font-size:24px}
 .album span{font-family:var(--f-body);font-size:14px;font-weight:700;background:var(--red);border-radius:99px;padding:9px 14px;white-space:nowrap}
-.album .until{display:block;font-family:var(--f-mono);font-size:11.5px;letter-spacing:.1em;text-transform:uppercase;color:#b9ab98;margin-top:6px}
+.album .until{display:block;font-family:var(--f-mono);font-size:14px;color:#d6d6d6;margin-top:6px}
 .album{text-align:left}
-.ph .note{margin-top:18px;font-size:13.5px;color:var(--muted);line-height:1.5}
-.orline{display:flex;align-items:center;gap:12px;margin:2px 0;color:var(--muted);font-family:var(--f-mono);font-size:11.5px;letter-spacing:.16em;text-transform:uppercase}
-.orline::before,.orline::after{content:"";flex:1;height:1.5px;background:var(--hair,#d8c8ac)}
+.ph .note{margin-top:18px;font-size:14px;color:var(--muted);line-height:1.5}
+.orline{display:flex;align-items:center;gap:12px;margin:2px 0;color:var(--muted);font-family:var(--f-mono);font-size:14px;}
+.orline::before,.orline::after{content:"";flex:1;height:1.5px;background:var(--hair,#cfcfcf)}
 </style>
 </head>
 <body>
 <header class="top">
   <div class="wrap">
-    <a class="mark" href="/"><img src="/brand/wordmark-2.png" alt="PerugiaParty" width="851" height="160"></a>
+    <a class="mark" href="/"><img src="/brand/logo.png" alt="PerugiaParty" width="360" height="256"></a>
     <nav aria-label="Main"><a class="btn" href="/ticket">My ticket</a></nav>
   </div>
 </header>
 <main class="wrap">
   <section class="ph" id="ph">
-    <img src="/ill/photos.svg" alt="" width="360" height="200" style="display:block;width:100%;height:auto;border-radius:20px;margin:0 0 22px">
     <h1>Photos</h1>
-    <p class="sub">For everyone who was at the party.<br>Per chi c'era.</p>
+    <p class="sub">For everyone who was at the event.<br>Per chi c'era.</p>
     <form id="f" novalidate>
-      <input id="ig" placeholder="@instagram" aria-label="Instagram" autocapitalize="off" autocomplete="username" maxlength="40">
+      <label class="fl" for="ig">Instagram<input id="ig" autocapitalize="off" autocomplete="username" maxlength="40"></label>
       <p class="orline"><span>or · oppure</span></p>
-      <input id="name" placeholder="First and last name · Nome e cognome" aria-label="First and last name" autocomplete="name" maxlength="60">
+      <label class="fl" for="name">First and last name · Nome e cognome<input id="name" autocomplete="name" maxlength="60"></label>
       <p class="err" id="err" role="alert"></p>
       <button class="btn" type="submit" id="go">See the photos</button>
     </form>
@@ -58,7 +55,7 @@
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 function show(albums) {
-  $("ph").innerHTML = `<img src="/ill/photos.svg" alt="" width="360" height="200" style="display:block;width:100%;height:auto;border-radius:20px;margin:0 0 22px"><h1>Photos</h1><p class="sub">Thanks for coming</p>
+  $("ph").innerHTML = `<h1>Photos</h1><p class="sub">Thanks for coming</p>
     <div class="albums">${albums.map((a) => `<a class="album" href="${esc(a.url)}" target="_blank" rel="noopener"><div>${esc(a.title)}${a.until ? `<small class="until">Online until ${new Date(a.until).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "Europe/Rome" })}</small>` : ""}</div><span>Open</span></a>`).join("")}</div>
     <p class="note">Tag <a href="https://www.instagram.com/perugiaparty/" target="_blank" rel="noopener">@perugiaparty</a> if you post one.</p>`;
 }

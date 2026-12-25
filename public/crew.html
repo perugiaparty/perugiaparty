@@ -11,13 +11,10 @@
 <link rel="manifest" href="/manifest.webmanifest?crew=1">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="PP Crew">
-<link rel="preload" href="/fonts/figtree-400.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="/fonts/bowlby-400.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/fonts/fonts.css?v=1">
-<link rel="stylesheet" href="/site.css?v=20261108b">
+<link rel="stylesheet" href="/site.css?v=20261225a">
 <style>
 /* Crew: announcements, to do, things to buy, notes, my receipts, team. Money overviews stay in Matt's admin panel. */
-:root{--bg:#0e0c0b;--card:#1b1715;--card2:#241f1c;--hair:#2f2825;--red:#e8392b;--go:#12a150;--warn:#ffd23f;--txt:#f4ead7;--soft:#b9ab98;--dim:#7d7064}
+:root{--bg:#090909;--card:#171717;--card2:#222;--hair:#333;--red:#e8392b;--go:#12a150;--warn:#ffd23f;--txt:#fff;--soft:#c4c4c4;--dim:#8c8c8c}
 html,body{min-height:100%}
 body{margin:0;background:var(--bg);color:var(--txt);font-family:var(--f-body);font-size:16px;line-height:1.45;-webkit-tap-highlight-color:transparent}
 .app{max-width:640px;margin:0 auto;padding:calc(12px + env(safe-area-inset-top,0px)) 16px calc(96px + env(safe-area-inset-bottom,0px))}
@@ -177,7 +174,7 @@ details summary::-webkit-details-marker{display:none}
 .addbox .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .addbox .r{display:flex;gap:8px}.addbox .r > *{flex:1}
 /* announcements */
-.news{background:linear-gradient(135deg,#2a1512,#1b1715);border:1.5px solid #4a2620;border-radius:18px;padding:14px 16px;margin-bottom:10px;position:relative}
+.news{background:linear-gradient(135deg,#2a2a2a,#171717);border:1.5px solid #2a2a2a;border-radius:18px;padding:14px 16px;margin-bottom:10px;position:relative}
 .news p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:16px}
 .news small{display:block;font-family:var(--f-mono);font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:#d98b7f;margin-bottom:6px;padding-right:30px}
 .news .x{position:absolute;top:8px;right:8px}
@@ -205,7 +202,7 @@ textarea{font:inherit;resize:vertical;line-height:1.5}
 .prask2 b{font-size:16px;display:block}
 .prask2 .sub{display:block;font-family:var(--f-mono);font-size:11px;letter-spacing:.07em;color:var(--soft);margin-top:3px;line-height:1.5}
 .prask2 .acts{display:flex;gap:7px;padding-top:2px}
-.prask2 button{font:700 13px var(--f-body);border-radius:99px;padding:9px 15px;border:1.5px solid #f4ead7;background:#f4ead7;color:#141210;cursor:pointer}
+.prask2 button{font:700 13px var(--f-body);border-radius:99px;padding:9px 15px;border:1.5px solid #fff;background:#fff;color:#090909;cursor:pointer}
 .prask2 button.no{background:none;color:var(--soft);border-color:var(--hair)}
 .prrow{border:1.5px solid var(--hair);border-radius:16px;background:var(--card);overflow:hidden;margin-bottom:10px}
 .prrow>summary{list-style:none;cursor:pointer;padding:14px;display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center}

@@ -290,7 +290,7 @@ export async function apiCrew(req, env, action, { getEvent, json }) {
     if (c.vcode && Number(c.ig_ok) !== 1) return json({ error: "Confirm your Instagram first: send your code to @perugiaparty.", pending: "ig", vcode: c.vcode, ig: c.ig }, 403);
     if (Number(c.approved) !== 1) return json({ error: "Your Instagram is confirmed. Matt still has to approve you as crew. You'll get a DM when you're in.", pending: "approve" }, 403);
     const me = await onCrew(env, c.id, ev.tag);
-    if (!me) return json({ error: "You're not on the crew for this party. Ask Matt to add you." }, 403);
+    if (!me) return json({ error: "You're not on the crew for this event. Ask Matt to add you." }, 403);
     const token = newToken(), now = Date.now();
     await env.DB.batch([
       env.DB.prepare("DELETE FROM crew_sess WHERE expires < ?").bind(now),

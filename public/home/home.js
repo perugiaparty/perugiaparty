@@ -7,8 +7,40 @@
   var nlF = D.querySelector(".nl"), nlI = $("nl-e"), nlS = $("nl-s"), nlIt = L === "it";
   var nlW = { email: ["Enter a valid email address.", "Inserisci un’email valida."], slow: ["Too many tries. Try again later.", "Troppi tentativi. Riprova più tardi."], busy: ["One moment…", "Un momento…"], err: ["That didn’t work. Try again in a minute.", "Non ha funzionato. Riprova tra un minuto."] };
   function say(k) { nlS.textContent = (nlW[k] || nlW.err)[nlIt ? 1 : 0]; }
-  function mail() { (innerWidth < 800 ? nlF : D.querySelector(".edition-info")).scrollIntoView({ block: "center", behavior: calm() ? "auto" : "smooth" }); nlI.focus({ preventScroll: true }); }
-  nlF.addEventListener("submit", function (e) {
+  // the sign-up window, only there while an event takes sign-ups
+  var su = $("su"), Q = new URLSearchParams(location.search), INV = /^[a-z0-9]{8}$/.test(Q.get("invite") || "") ? Q.get("invite") : null, PR = (Q.get("pr") || "").toLowerCase(); if (!/^[a-z0-9]{1,20}$/.test(PR)) PR = null;
+  var suW = { name: ["Add your full name.", "Aggiungi nome e cognome."], ig: ["Add your Instagram name.", "Aggiungi il tuo nome Instagram."], igx: ["Instagram names only have letters, numbers, dots and underscores.", "I nomi Instagram hanno solo lettere, numeri, punti e trattini bassi."], age: ["Tick the box to continue.", "Spunta la casella per continuare."], off: ["Couldn’t reach us. Check your connection and try again.", "Connessione assente. Controlla e riprova."] }, suN = nlIt ? 1 : 0, tsW = null;
+  function signup() { if (!su.open) { su.showModal(); D.documentElement.style.overflow = "hidden"; $("su-h").focus({ preventScroll: true }); if (location.hash !== "#sign-up") history.pushState({ su: 1 }, "", location.pathname + location.search + "#sign-up"); } }
+  function igOf(v) { v = v.trim(); var q = /instagram\.com\/([A-Za-z0-9._]{1,30})/i.exec(v); return (q ? q[1] : v.replace(/^@+/, "").replace(/\/$/, "")).toLowerCase(); }
+  if (su) (function () {
+    var f = su.querySelector("form"), e = $("su-e"), n = $("su-n"), i = $("su-i"), a = $("su-a"), b = f.querySelector("[data-send]"), label = b.textContent, box = $("su-ts"), key = box.dataset.key, note = $("su-note");
+    su.addEventListener("close", function () { D.documentElement.style.overflow = ""; if (location.hash === "#sign-up") history.replaceState(null, "", location.pathname + location.search); });
+    su.querySelector("[data-shut]").addEventListener("click", function () { su.close(); }); addEventListener("popstate", function () { if (location.hash === "#sign-up") signup(); else if (su.open) su.close(); });
+    try { var me = JSON.parse(localStorage.getItem("pp_me") || "null"); if (me) { n.value = me.name || ""; i.value = igOf(me.ig || ""); } } catch (x) {}
+    i.addEventListener("blur", function () { i.value = igOf(i.value); });
+    [n, i, a].forEach(function (el) { el.addEventListener("input", function () { el.removeAttribute("aria-invalid"); e.textContent = ""; }); });
+    if (PR || INV) fetch(PR ? "/api/pr/who?pr=" + encodeURIComponent(PR) : "/api/invite?c=" + INV).then(function (r) { return r.json(); }).then(function (r) { var w = r.first || r.from; if (r.ok && w) { note.textContent = nlIt ? "Ti ha invitato " + w + "." : w + " invited you."; note.hidden = false; } }).catch(function () {});
+    if (key) { window.ppTs = function () { try { tsW = turnstile.render("#su-ts", { sitekey: key, theme: "light", size: "flexible" }); } catch (x) {} }; var sc = D.createElement("script"); sc.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?onload=ppTs&render=explicit"; sc.async = true; D.head.append(sc); }
+    function bad(el, k) { el.setAttribute("aria-invalid", "true"); e.textContent = suW[k][suN]; el.focus(); }
+    f.addEventListener("submit", function (ev) {
+      ev.preventDefault(); if (b.disabled) return; var ig = igOf(i.value), nm = n.value.trim(); i.value = ig; e.textContent = "";
+      if (nm.length < 2) return bad(n, "name"); if (!ig) return bad(i, "ig"); if (!/^[a-z0-9._]{1,30}$/.test(ig)) return bad(i, "igx"); if (!a.checked) return bad(a, "age");
+      b.disabled = true; b.textContent = nlIt ? "Un momento…" : "One moment…"; var gone = false;
+      fetch("/api/request", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name: nm, ig: ig, phone: "", intro: "", website: $("su-x").value, turnstile: window.turnstile && tsW !== null ? turnstile.getResponse(tsW) : "", age: true, rules: true, lang: nlIt ? "it" : "en", invite: INV || undefined, pr: PR || undefined }) })
+        .then(function (r) { return r.json().catch(function () { return {}; }); }).then(function (r) {
+          if (!r.token) { e.textContent = r.error || nlW.err[suN]; try { if (tsW !== null) turnstile.reset(tsW); } catch (x) {} return; }
+          try { localStorage.setItem("pp_token", r.token); localStorage.setItem("pp_me", JSON.stringify({ name: nm, ig: "@" + ig })); } catch (x) {}
+          gone = true; location.href = (nlIt ? "/biglietto.html" : "/ticket.html") + "?t=" + encodeURIComponent(r.token);
+        }).catch(function () { e.textContent = suW.off[suN]; }).then(function () { if (!gone) { b.disabled = false; b.textContent = label; } });
+    });
+    addEventListener("pageshow", function (x) { if (x.persisted) { b.disabled = false; b.textContent = label; } });
+    if (/^#(sign-up|request)$/.test(location.hash) || PR || INV) signup();
+  })();
+  // somebody who already signed up on this phone gets their own page back
+  try { var tk = localStorage.getItem("pp_token"), hb = D.querySelector(".hb"); if (tk && hb && D.body.dataset.ev) { hb.href = (nlIt ? "/biglietto.html" : "/ticket.html") + "?t=" + encodeURIComponent(tk); hb.textContent = nlIt ? "Il mio biglietto" : "My ticket"; hb.removeAttribute("data-notify"); hb.removeAttribute("target"); hb.classList.add("mine"); } } catch (x) {}
+  if (!su && /^#(sign-up|request)$/.test(location.hash)) setTimeout(mail, 300); // an old sign-up link while no event is open: the email field
+  function mail() { if (su) return signup(); (innerWidth < 800 ? nlF : D.querySelector(".edition-info")).scrollIntoView({ block: "center", behavior: calm() ? "auto" : "smooth" }); nlI.focus({ preventScroll: true }); }
+  if (nlF) nlF.addEventListener("submit", function (e) {
     e.preventDefault(); var b = nlF.querySelector("button"), v = nlI.value.trim(), ok = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v); nlI.setAttribute("aria-invalid", String(!ok));
     if (!ok) { say("email"); nlI.focus(); return; } if (b.disabled) return; b.disabled = true; say("busy");
     fetch("/api/updates/join", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email: v, lang: nlIt ? "it" : "en" }) }).then(function (r) { return r.json(); }).catch(function () { return {}; }).then(function (r) {

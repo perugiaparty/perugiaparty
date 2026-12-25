@@ -39,6 +39,3 @@
 
 /vendor/*
   Cache-Control: public, max-age=2592000
-
-/posters/*
-  Cache-Control: public, max-age=604800
