@@ -132,7 +132,10 @@ async function tooMany(req, env, name) {
 const slowDown = () => json({ error: "Too many tries. Wait a few minutes and try again." }, 429);
 
 async function getEvent(env) {
-  return env.DB.prepare("SELECT * FROM event WHERE id = 1").first();
+  const ev = await env.DB.prepare("SELECT * FROM event WHERE id = 1").first();
+  // the spam check keys may also stand with the other secrets in Cloudflare
+  if (ev && !ev.turnstile_site_key && !ev.turnstile_secret && env.TURNSTILE_SITE_KEY && env.TURNSTILE_SECRET) Object.assign(ev, { turnstile_site_key: env.TURNSTILE_SITE_KEY, turnstile_secret: env.TURNSTILE_SECRET });
+  return ev;
 }
 
 async function heldPlaces(env, tag) {

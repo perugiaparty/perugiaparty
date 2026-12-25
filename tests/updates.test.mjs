@@ -185,3 +185,8 @@ test("people who left their email before the emails were on get one confirm emai
   await Promise.all([tick(), tick()]); await tick(); assert.deepEqual(s.google.mails.map((m) => m.to + m.subject).sort(), ["w1@example.testConfirm your email", "w2@example.testConferma la tua email"]);
   assert.ok((await rows()).every((r) => /^[0-9a-f]{64}$/.test(r.key_hash) && !r.confirmed_at)); assert.equal((await post(s, "confirm", { k: s.google.mails[0].key })).d.ok, true);
 });
+test("spam check keys from Cloudflare's secrets: used, only the public one is shown, a wrong answer is refused", async () => {
+  const x = await boot({ vars: { TURNSTILE_SITE_KEY: "public-key", TURNSTILE_SECRET: "hidden-key-1" } }); await x.DB.prepare("UPDATE event SET turnstile_site_key = NULL, turnstile_secret = NULL").run();
+  const r = await x.mf.dispatchFetch(O + "/api/event"), t = await r.text(); assert.equal(JSON.parse(t).turnstile, "public-key"); assert.ok(!t.includes("hidden-key"));
+  assert.equal((await post(x, "join", { email: "a@example.test" })).d.error, "human"); assert.equal((await post(x, "join", { email: "a@example.test", turnstile: "human-ok" })).d.ok, true); await x.mf.dispose();
+});
