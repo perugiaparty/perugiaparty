@@ -20,7 +20,7 @@ a{color:#fff}:focus-visible{outline:3px solid #fff;outline-offset:3px}
 </style>
 </head>
 <body>
-<a href="/"><img src="/brand/wordmark-2.png" width="848" height="160" style="height:auto" alt="PerugiaParty home"></a>
+<a href="/"><img src="/brand/logo.png" width="360" height="256" style="height:auto" alt="PerugiaParty home"></a>
 <main aria-live="polite"><h1 id="t" tabindex="-1">One moment</h1><p id="p"><noscript>Turn on JavaScript to use this link.</noscript></p><button id="b" type="button" hidden></button></main>
 <script>
 (function () {
@@ -40,7 +40,7 @@ a{color:#fff}:focus-visible{outline:3px solid #fff;outline-offset:3px}
   function send(what, done) {
     fetch("/api/updates/" + what, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ k: m[2] }) }).then(function (r) { return r.json(); }).then(function (d) {
       if (d.lang) it = d.lang === "it";
-      if (d.ok && d.open) show("now", ["Sign up", "Iscriviti"], function () { location.href = "/#request"; }); else if (d.ok) show(done); else if (d.error === "link") show("old"); else throw 0;
+      if (d.ok && d.open) show("now", ["Sign up", "Iscriviti"], function () { location.href = "/"; }); else if (d.ok) show(done); else if (d.error === "link") show("old"); else throw 0;
     }).catch(function () { show("err", ["Try again", "Riprova"], function () { send(what, done); }); });
   }
   if (!m) show("old"); else if (m[1] === "confirm") send("confirm", "yes"); else show("ask", ["Stop emails", "Basta email"], function () { send("stop", "off"); });

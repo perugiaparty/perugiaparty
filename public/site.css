@@ -1,24 +1,17 @@
-/* PerugiaParty — brand red / cream / black, taken from the logo. Single deliberate look. */
+/* PerugiaParty: black, white and red, the same look as the homepage */
+@font-face{font-family:Syne;font-weight:400 800;font-display:swap;src:url(/fonts/syne-400-800.woff2) format("woff2")}
+@font-face{font-family:Anton;font-weight:400;font-display:swap;src:url(/fonts/anton-400.woff2) format("woff2")}
 :root{
-  --cream:#f4ead7;      /* soft cream, page ground */
-  --cream-2:#ebdec6;    /* raised cream surface */
-  --paper:#fbf5ea;      /* inputs */
-  --ink:#141210;        /* brand black */
-  --ink-2:#262220;
-  --red:#b90000;        /* logo red */
-  --red-deep:#8f0000;   /* red for small text on cream */
-  --muted:#6b5f52;      /* secondary text on cream */
-  --muted-dark:#b9ab98; /* secondary text on black */
-  --line:#d8c8ac;       /* hairlines on cream */
-  --f-display:"Bowlby One","Arial Black",Impact,sans-serif;
-  --f-body:"Figtree",system-ui,-apple-system,"Segoe UI",sans-serif;
-  --f-mono:"DM Mono",ui-monospace,Menlo,Consolas,monospace;
+  --cream:#fff; --cream-2:#ececec; --paper:#fff; --ground:#f1f1f1;
+  --ink:#090909; --ink-2:#1b1b1b; --red:#b90000; --red-deep:#b90000;
+  --muted:#5c5c5c; --muted-dark:#c4c4c4; --line:#d9d9d9;
+  --f-display:Anton,Impact,"Arial Narrow",sans-serif; --f-body:Syne,system-ui,-apple-system,"Segoe UI",sans-serif; --f-mono:var(--f-body);
   color-scheme:light;
 }
 *{box-sizing:border-box}
 html{scroll-behavior:smooth}
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{animation:none!important;transition:none!important}}
-body{margin:0;background:var(--cream);color:var(--ink);font-family:var(--f-body);font-size:17px;line-height:1.6}
+body{margin:0;background:var(--ground);font-variant-numeric:lining-nums;color:var(--ink);font-family:var(--f-body);font-size:17px;line-height:1.6}
 img{max-width:100%;display:block}
 .wrap{max-width:1080px;margin-inline:auto;padding-inline:20px}
 a{color:inherit}
@@ -59,7 +52,7 @@ header .btn{padding:8px 16px}
 .sec-head p a{color:var(--red-deep);font-weight:700}
 
 input,select,textarea{font:inherit;font-size:16px;color:var(--ink);background:var(--paper);border:1.5px solid var(--line);border-radius:12px;padding:11px 13px;width:100%}
-input::placeholder,textarea::placeholder{color:#9a8c7c}
+input::placeholder,textarea::placeholder{color:#767676}
 input:focus,select:focus,textarea:focus{border-color:var(--red);outline:none;box-shadow:0 0 0 3px rgba(185,0,0,.14)}
 label{font-size:14px;font-weight:700}
 label small{font-weight:400;color:var(--muted)}
@@ -68,7 +61,7 @@ label small{font-weight:400;color:var(--muted)}
 
 /* notifications (notify.js): one compact row */
 .pp-notes{position:fixed;left:50%;top:calc(70px + env(safe-area-inset-top,0px));transform:translateX(-50%);z-index:100;display:grid;justify-items:center;gap:8px;width:min(480px,calc(100% - 24px));pointer-events:none}
-.pp-note{pointer-events:auto;display:flex;align-items:center;gap:10px;max-width:100%;background:var(--ink);color:var(--cream);border-radius:999px;padding:7px 6px 7px 8px;box-shadow:0 10px 30px rgba(20,18,16,.28);opacity:0;transform:translateY(-8px);transition:opacity .2s,transform .2s}
+.pp-note{pointer-events:auto;display:flex;align-items:center;gap:10px;max-width:100%;background:var(--ink);color:var(--cream);border-radius:999px;padding:7px 6px 7px 8px;box-shadow:0 10px 30px rgba(9,9,9,.28);opacity:0;transform:translateY(-8px);transition:opacity .2s,transform .2s}
 .pp-note.in{opacity:1;transform:none}
 .pp-note-icon{flex:none;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:13px;line-height:1;background:var(--muted-dark);color:var(--ink)}
 .pp-note-text{min-width:0;font-size:14px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -85,9 +78,9 @@ label small{font-weight:400;color:var(--muted)}
 .pp-note.error .pp-note-x,.pp-note.ok .pp-note-x{color:inherit;opacity:.7}
 .pp-note.warn .pp-note-x{color:var(--ink)}
 .pp-note .pp-note-icon{background:rgba(255,255,255,.25);color:inherit}
-.pp-note.warn .pp-note-icon{background:rgba(20,18,16,.15)}
+.pp-note.warn .pp-note-icon{background:rgba(9,9,9,.15)}
 .pp-note .pp-note-x{color:inherit;opacity:.75}.pp-note .pp-note-x:hover{color:inherit;opacity:1}
-.pp-note .pp-note-act{background:rgba(255,255,255,.92);color:#141210}
+.pp-note .pp-note-act{background:rgba(255,255,255,.92);color:#090909}
 /* form fields with a problem */
 .has-error input,.has-error textarea,input.has-error,input[aria-invalid="true"],textarea[aria-invalid="true"]{border-color:var(--red)!important;box-shadow:0 0 0 3px rgba(185,0,0,.14)}
 .check.has-error{color:var(--red-deep)}
@@ -105,9 +98,9 @@ footer .foot-mark{height:34px;margin:0}
 footer .sign{grid-column:1/-1;grid-row:2;font-family:var(--f-body);font-size:14px;line-height:1.5;color:var(--muted-dark);max-width:none;margin:0}
 footer .sign span{color:var(--muted-dark)}
 footer .meta{display:contents}
-footer .meta > p{grid-column:1/-1;grid-row:3;font-size:12px;color:#6f665c;margin:0}
+footer .meta > p{grid-column:1/-1;grid-row:3;font-size:12px;color:#a5a5a5;margin:0}
 footer nav{grid-column:2;grid-row:1;justify-self:end;margin:0;gap:22px}
-footer nav a{font-size:14px;color:#cfc3ae}
+footer nav a{font-size:14px;color:#d6d6d6}
 @media (max-width:640px){footer nav{gap:18px}footer nav a{display:inline-block;padding:7px 0}footer .wrap{grid-template-columns:1fr}footer nav{grid-column:1;grid-row:auto;justify-self:start;gap:16px}footer .sign{grid-row:auto}footer .meta > p{grid-row:auto}}
 
 /* phones: keep the bar with the logo, only one button (Request a place / My ticket) */
@@ -122,7 +115,23 @@ footer nav a{font-size:14px;color:#cfc3ae}
 .btn{transition:transform .12s ease,background-color .2s,color .2s,border-color .2s}
 .btn:active{transform:scale(.97)}
 @media (prefers-reduced-motion: reduce){.btn:active{transform:none}}
-/* anchor links land just below the sticky header; "Request a place" lands on the form's title */
 html{scroll-padding-top:calc(var(--hdr,64px) + 14px)}
-#request{scroll-margin-top:-80px}
-@media (max-width:640px){#request{scroll-margin-top:-56px}}
+
+/* the new look on top: big condensed titles, square buttons, quiet labels without wide spacing */
+h1,h2,.big{text-transform:uppercase;letter-spacing:-.005em;line-height:1.04}
+.btn{border-radius:4px;font-weight:600;font-size:17px;min-height:50px;padding:10px 24px}
+.btn.outline,.actions .btn.outline{border-width:1.5px}
+header.top{background:#090909}header.top .btn{min-height:44px;padding:8px 18px;font-size:16px;background:none;border-color:transparent;color:#fff}
+.mark img{height:46px}header.top .wrap{padding-block:10px}
+input,select,textarea{border-radius:6px;min-height:52px}
+@media(hover:hover){.btn:hover{transform:none;filter:none;background:#090909;border-color:#090909;color:#fff}header.top .btn:hover{color:#fff;text-decoration:underline;text-underline-offset:6px}}
+.btn:not(.outline,.ghost){font-family:var(--f-display);font-weight:400;font-size:21px;letter-spacing:.02em;text-transform:uppercase;line-height:1.1}
+header.top .btn:not(.outline){font:600 16px/1.2 var(--f-body);letter-spacing:0;text-transform:none}
+.btn{text-align:center;justify-content:center}
+[hidden]{display:none!important}
+.unlock-h{text-transform:uppercase}.rq.pending .state{color:#fff!important}
+.auth{padding-top:3vh}.auth-tile{background:none!important;padding:0!important;margin-bottom:6px!important}.auth-tile .auth-logo{display:none}
+.auth h1{font:400 46px/1 var(--f-display)!important;letter-spacing:0!important;margin-bottom:22px!important}
+.fl{display:grid;gap:7px;text-align:left;font-weight:600;font-size:16px}.fl input{width:100%;box-sizing:border-box;font-weight:500}
+.auth{width:100%}html:has(footer){background:#090909}
+@media(max-width:480px){.rc-c b{white-space:normal!important;overflow-wrap:anywhere;font-size:13.5px!important}}

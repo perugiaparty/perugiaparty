@@ -5,19 +5,16 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
 <title>Door · PerugiaParty</title>
 <meta name="robots" content="noindex, nofollow">
-<meta name="theme-color" content="#0e0c0b">
+<meta name="theme-color" content="#090909">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="icon" type="image/png" sizes="48x48" href="/favicon-v2.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<link rel="preload" href="/fonts/figtree-400.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="/fonts/bowlby-400.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/fonts/fonts.css?v=1">
-<link rel="stylesheet" href="/site.css?v=20261108b">
+<link rel="stylesheet" href="/site.css?v=20261225a">
 <script src="/notify.js?v=20261013g" defer></script>
 <style>
 /* Door: scan, colour, next. Built for one hand, a dark room and loud music. */
-:root{--bg:#0e0c0b;--card:#1b1715;--card2:#241f1c;--hair:#2f2825;--go:#12a150;--go2:#0d7f3f;--warn:#ffd23f;--txt:#f4ead7;--soft:#b9ab98;--dim:#7d7064}
+:root{--bg:#090909;--card:#171717;--card2:#222;--hair:#333;--go:#12a150;--go2:#0d7f3f;--warn:#ffd23f;--txt:#fff;--soft:#c4c4c4;--dim:#8c8c8c}
 html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--txt);font-family:var(--f-body);overscroll-behavior:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 .app{min-height:100dvh;display:flex;flex-direction:column;max-width:520px;margin:0 auto;padding:calc(10px + env(safe-area-inset-top,0px)) 14px calc(12px + env(safe-area-inset-bottom,0px))}
@@ -60,7 +57,7 @@ body{margin:0;background:var(--bg);color:var(--txt);font-family:var(--f-body);ov
 .cam .brk i:nth-child(3){left:0;bottom:0;border-right:0;border-top:0;border-bottom-left-radius:22px}
 .cam .brk i:nth-child(4){right:0;bottom:0;border-left:0;border-top:0;border-bottom-right-radius:22px}
 .cam .line{position:absolute;left:10%;right:10%;height:3px;border-radius:3px;background:var(--red);box-shadow:0 0 16px 2px var(--red);animation:scan 2s ease-in-out infinite alternate}
-.cam .hint{position:absolute;left:0;right:0;bottom:16px;text-align:center;font-size:14px;font-weight:700;color:rgba(244,234,215,.9);text-shadow:0 1px 8px rgba(0,0,0,.6)}
+.cam .hint{position:absolute;left:0;right:0;bottom:16px;text-align:center;font-size:14px;font-weight:700;color:rgba(255,255,255,.9);text-shadow:0 1px 8px rgba(0,0,0,.6)}
 .cam.busy .line{animation-duration:.6s}
 .cam.idle .brk,.cam.idle .line,.cam.idle .hint,.cam.idle .shade{display:none}
 .cam .msg{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:26px;background:#050404}
@@ -72,7 +69,7 @@ body{margin:0;background:var(--bg);color:var(--txt);font-family:var(--f-body);ov
 .big-btn:active{transform:scale(.97)}
 .torch{position:absolute;right:12px;top:12px;width:44px;height:44px;border-radius:50%;border:0;background:rgba(0,0,0,.45);color:var(--txt);display:grid;place-items:center;cursor:pointer}
 .torch svg{width:20px;height:20px}
-.torch.on{background:var(--warn);color:#141210}
+.torch.on{background:var(--warn);color:#090909}
 
 /* manual code */
 .manual{display:flex;gap:8px;margin-top:10px}
@@ -111,7 +108,7 @@ body.auth .bar{display:none}
 .v{position:fixed;inset:0;z-index:30;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;gap:14px;padding:calc(30px + env(safe-area-inset-top,0px)) 24px calc(34px + env(safe-area-inset-bottom,0px));animation:vin .16s ease-out;cursor:pointer}
 .v.go{background:var(--go);color:#fff}
 .v.stop{background:var(--red);color:var(--txt)}
-.v.warn{background:var(--warn);color:#141210}
+.v.warn{background:var(--warn);color:#090909}
 .v .mark svg{width:104px;height:104px}
 .v.go .mark circle{fill:rgba(255,255,255,.16)}
 .v.go .mark path{fill:none;stroke:#fff;stroke-width:11;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:90;stroke-dashoffset:90;animation:draw .42s .05s cubic-bezier(.6,0,.2,1) forwards}
@@ -160,20 +157,45 @@ body.auth .bar{display:none}
 @keyframes blink{50%{opacity:.25}}
 @media (prefers-reduced-motion: reduce){*{animation:none!important}.v.go .mark path{stroke-dashoffset:0}}
 @media (max-height:700px){.stats .st b{font-size:24px}.recent{display:none}}
+
+/* 25 December 2026: the look of the new website */
+@font-face{font-family:SyneP;font-weight:400 800;font-display:swap;src:url(/home/68b623f0e45b.woff2) format("woff2")}
+@font-face{font-family:AntonP;font-weight:400;font-display:swap;src:url(/home/d0fa07ff63dd.woff2) format("woff2")}
+:root{--bg:#090909;--card:#171717;--card2:#262626;--hair:#303030;--red:#b90000;--txt:#fff;--soft:#c9c9c9;--dim:#a3a3a3;--f-body:SyneP,system-ui,sans-serif;--f-mono:SyneP,system-ui,sans-serif;--f-display:AntonP,Impact,sans-serif}
+body,input,button,select,textarea,.kpi b,.tk-bal b,.st b,.row .amt{font-variant-numeric:lining-nums}
+.brand img.wm{height:44px}.brand{gap:14px}.brand b{font-weight:600;font-size:20px}.brand span{font-size:15px;letter-spacing:0;text-transform:none;color:var(--soft)}
+.icon{width:auto;height:44px;border:0;border-radius:0;background:none;color:var(--soft);font:500 16px var(--f-body);padding:0;text-decoration:underline;text-underline-offset:5px;text-decoration-thickness:1px}
+.login{gap:12px}.login .logo{width:150px;margin-bottom:26px}.login h1{font:400 44px/1 var(--f-display);text-transform:uppercase;letter-spacing:0;margin-bottom:18px}
+input,select,textarea,.login input,.manual input{border-radius:14px;border:1px solid #6b6b6b}
+.big,.big-btn{border-radius:4px;font:400 20px var(--f-display);text-transform:uppercase;letter-spacing:.02em;min-height:56px;transition:background .25s,color .25s}
+@media(hover:hover){.big:hover,.big-btn:hover{background:#fff;color:#111}}
+:focus-visible{outline:2px solid #fff;outline-offset:3px}
+
+.net,.st small,.recent h3,.recent li span,.sugg button>span:last-child,.v .chip,.v .kick,.v .next,.v .tapnext{font-family:var(--f-body);letter-spacing:0;text-transform:none;font-size:15px}
+.net{color:var(--soft)}
+.st{border-radius:18px;padding:13px 15px}.st small{color:var(--soft)}.st b{font-size:36px}
+.recent h3{color:var(--soft)}.recent ul,.sugg{border-radius:18px}.recent li{font-size:16px;padding:13px 16px}.sugg b,.recent li b{font-weight:500;font-size:17px}.sugg small{font-size:15px;color:var(--soft)}
+.cam{border-radius:24px;background:var(--card)}.cam .msg{background:var(--card)}.cam .msg .ico{display:none}.cam .msg h2{font-weight:600;font-size:24px}.cam .msg p{font-size:17px}
+.cam .hint{font-weight:600;font-size:16px;color:#fff}
+.torch{width:auto;border-radius:99px;padding:0 18px;font:500 16px var(--f-body);background:#0009}.torch.on{background:#fff;color:#111}
+.manual input{height:56px;border-radius:14px;font-weight:500}.manual button{width:auto;padding:0 22px;border-radius:14px;background:var(--card2);font:600 17px var(--f-body);color:#fff}
+.v .title{text-transform:uppercase}.v .who,.v .why,.v .todo,.v .id{font-weight:600}.v .tapnext{opacity:.9;font-size:16px}.v.warn{background:#f3b73f}
+.v .undo{border:0;text-decoration:underline;text-underline-offset:5px;font-weight:600;font-size:17px;min-height:44px}
+.mhint,.login .err{color:#ffb3ad;font-weight:500;font-size:16px}.full{border-radius:14px;font-weight:600;font-size:16px}
 </style>
 </head>
 <body>
 <div class="app">
   <div class="bar">
-    <div class="brand"><img class="wm" src="/brand/wordmark-5.png" alt="PerugiaParty"><div><b>Door</b><span id="evname">PerugiaParty</span></div></div>
+    <div class="brand"><img class="wm" src="/home/fbbc6141cbc6.png" alt="PerugiaParty"><div><b>Door</b><span id="evname">PerugiaParty</span></div></div>
     <div style="display:flex;align-items:center;gap:10px">
       <span class="net" id="net"><i></i><span>Online</span></span>
-      <button class="icon hide" id="lockbtn" type="button" aria-label="Lock the scanner"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></button>
+      <button class="icon hide" id="lockbtn" type="button" aria-label="Lock the scanner">Lock</button>
     </div>
   </div>
 
   <form class="login hide" id="login" novalidate>
-    <img class="logo" src="/brand/wordmark-5.png" alt="PerugiaParty">
+    <img class="logo" src="/home/fbbc6141cbc6.png" alt="PerugiaParty">
     <h1>Door</h1>
     <input id="pw" type="password" autocomplete="current-password" placeholder="Door password" aria-label="Door password" enterkeyhint="go">
     <p class="err" id="lerr" role="alert"></p>
@@ -192,12 +214,12 @@ body.auth .bar{display:none}
       <div class="shade"></div>
       <div class="brk" aria-hidden="true"><i></i><i></i><i></i><i></i><b class="line"></b></div>
       <div class="hint">Scan the ticket</div>
-      <button class="torch hide" id="torch" type="button" aria-label="Flashlight"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 2h6l-1 7h3l-7 13 1-9H8z"/></svg></button>
+      <button class="torch hide" id="torch" type="button" aria-label="Flashlight">Light</button>
       <div class="msg" id="cmsg"></div>
     </div>
     <form class="manual" id="manual" autocomplete="off" novalidate>
       <input id="code" placeholder="Code or name" aria-label="Ticket code or guest name" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go">
-      <button type="submit" aria-label="Check in"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+      <button type="submit" aria-label="Check in">Check</button>
     </form>
     <ul class="sugg hide" id="sugg"></ul>
     <p class="mhint" id="mhint" role="status"></p>
@@ -210,7 +232,7 @@ body.auth .bar{display:none}
 <script>
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const euro = n => n == null ? "" : "€" + (Number(n) % 1 ? Number(n).toFixed(2).replace(".", ",") : Number(n));
+const euro = n => n == null ? "" : (Number(n) % 1 ? Number(n).toFixed(2).replace(".", ",") : Number(n)) + "€";
 const tz = { timeZone:"Europe/Rome" };
 const hhmm = t => t ? new Date(Number(t)).toLocaleTimeString("it-IT", { hour:"2-digit", minute:"2-digit", ...tz }) : "";
 const dayTime = t => t ? new Date(Number(t)).toLocaleString("it-IT", { day:"numeric", month:"short", hour:"2-digit", minute:"2-digit", ...tz }) : "";
@@ -446,12 +468,12 @@ function offlineCheck(text){
 }
 function doorExtra(g){
   const note = g.receipt_note ? `<p class="give" style="font-size:22px;font-weight:800">${esc(g.receipt_note)}</p>` : "";
-  const due = Number(g.door_due) > 0 ? `<div class="paid" style="background:#f2b84b;color:#141210;margin-top:8px"><span>Da pagare alla porta</span><b>${esc(euro(g.door_due))}</b></div>` : "";
+  const due = Number(g.door_due) > 0 ? `<div class="paid" style="background:#f2b84b;color:#090909;margin-top:8px"><span>Da pagare alla porta</span><b>${esc(euro(g.door_due))}</b></div>` : "";
   return note + due;
 }
 function paidBox(g){
   // never show what the guest paid: the door only sees the venue's receipt amount, the same for everyone
-  const due = Number(g.door_due) > 0 ? `<div class="paid" style="background:#f2b84b;color:#141210;margin-top:8px"><span>Da pagare alla porta</span><b>${esc(euro(g.door_due))}</b></div>` : "";
+  const due = Number(g.door_due) > 0 ? `<div class="paid" style="background:#f2b84b;color:#090909;margin-top:8px"><span>Da pagare alla porta</span><b>${esc(euro(g.door_due))}</b></div>` : "";
   if (g.receipt != null) return `<div class="paid"><span>Scontrino</span><b>${esc(euro(g.receipt))}</b><span>${esc(g.receipt_note || "paid in advance")}</span></div>` + due;
   return `<div class="paid"><b>${g.crew ? "Crew" : "Paid"}</b><span>in advance</span></div>` + due;
 }
@@ -460,7 +482,7 @@ function read(d){
   if (!d.found && d.ambiguous) return { cls: "warn", title: "Type the full code" };
   if (!d.found) return d.offline ? { cls: "warn", title: "Not in saved list", offline: true } : { cls: "stop", title: "Not on the list", why: "Send to Miltiad" };
   const g = d.guest, who = g.name;
-  if (!g.current) return { cls: "stop", title: "Wrong party", who, why: esc(g.event) };
+  if (!g.current) return { cls: "stop", title: "Wrong event", who, why: esc(g.event) };
   // the restaurant only needs the amount to ring up: show that big, and nothing else
   if (g.status === "in" && d.fresh) return { cls: "go", title: g.receipt != null ? esc(euro(g.receipt)) : (g.crew ? "Crew" : "In"), who, paid: doorExtra(g), auto: 2600, undo: g.code, offline: d.offline };
   const S = {

@@ -1,8 +1,8 @@
 import { pushTick, apiPush } from "./push.js";
+import { join } from "./list.js";
 import { newKey, sha, cookie, withCookie, fromHere } from "./session.js";
 import { apiCrew, crewDm, crewApprovedDms, crewNewsPush } from "./crew.js";
 import { nameGender, ita } from "./names.js";
-import { oldSite } from "./old.js";
 import { apiUpdates, giveOffer, cleanUpdates, offerOff, sendNews, sendOffers, sendWaiting, updatesOn } from "./updates.js";
 import { accountsOn, apiAccount, statusMails, cleanAccounts } from "./account.js";
 // PerugiaParty site worker: serves the static site and a small JSON API.
@@ -105,7 +105,7 @@ function priceRange(ev) {
 }
 
 // ---- rate limits: stop bots and code-guessing (counts per IP, stored as a hash, never the IP itself) ----
-const LIMITS = { short: [30, 600], request: [6, 600], rerequest: [6, 600], login: [8, 600], invite: [40, 600], door: [20, 600], doorteam: [300, 600], crew: [10, 600], crewsign: [5, 3600], tip: [60, 600], nudge: [30, 60], badhook: [5, 600] };
+const LIMITS = { short: [30, 600], request: [6, 600], rerequest: [6, 600], login: [8, 600], invite: [40, 600], door: [20, 600], doorteam: [300, 600], crew: [10, 600], crewsign: [5, 3600], tip: [60, 600], nudge: [30, 60], badhook: [5, 600], updates: [20, 600] };
 async function hitKey(req, name) {
   const ip = req.headers.get("CF-Connecting-IP") || "local";
   const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("pp-rl|" + ip));
@@ -348,7 +348,7 @@ async function apiPhotos(req, env) {
   const rows = blocked ? [] : ((await env.DB.prepare(
     "SELECT h.name, h.site_title, h.photos_url, h.photos_until, h.closed_at FROM history h WHERE h.photos_url IS NOT NULL AND h.tag IN (SELECT event FROM guests WHERE lower(ig) = ? AND (verified = 1 OR status IN ('paid','in'))) ORDER BY h.closed_at DESC"
   ).bind(ig).all()).results || []);
-  if (!rows.length) return json({ error: "No photos for you yet. Photos are only for people who signed up for that party." }, 403);
+  if (!rows.length) return json({ error: "No photos for you yet. Photos are only for people who signed up for that event." }, 403);
   // albums are online for a limited time (photos_until), then the link is gone
   const live = rows.filter((r) => !Number(r.photos_until) || Number(r.photos_until) > Date.now());
   if (!live.length) return json({ error: "The photos aren't online anymore. They were up for 7 days." }, 410);
@@ -438,10 +438,10 @@ async function igHandleDm(env, ev, igsid, text) {
     if (active || g.status === "removed") {
       const keep = active || g;
       if (active && g.status !== "removed") {
-        await env.DB.prepare("UPDATE guests SET removed_from = status, status = 'removed', removed_reason = 'Double request: this Instagram already has a confirmed request for this party.', removed_at = ? WHERE token = ?").bind(Date.now(), g.token).run();
+        await env.DB.prepare("UPDATE guests SET removed_from = status, status = 'removed', removed_reason = 'Double request: this Instagram already has a confirmed request for this event.', removed_at = ? WHERE token = ?").bind(Date.now(), g.token).run();
       }
       await igSend(env, ev, igsid, active
-        ? `You already have a request for this party, ${String(active.name || "").split(" ")[0]}.`
+        ? `You already have a request for this event, ${String(active.name || "").split(" ")[0]}.`
         : "This request was cancelled. DM us if you need help.");
       return;
     }
@@ -554,7 +554,7 @@ async function apiEvent(env) {
 }
 
 async function verifyTurnstile(env, ev, token, req) {
-  if (!ev.turnstile_site_key || !ev.turnstile_secret) return env.TEST_MODE === "on"; // no keys: only a test site may skip this
+  if (!ev.turnstile_site_key || !ev.turnstile_secret) return !accountsOn(env) || env.TEST_MODE === "on"; // no keys: fine while guests prove their Instagram, never with email accounts
   if (!token) return false;
   const form = new FormData();
   form.append("secret", ev.turnstile_secret);
@@ -578,10 +578,11 @@ const IT_MSG = {
   "Add your full name.": "Aggiungi nome e cognome.",
   "Add your Instagram handle, like @yourname.": "Aggiungi il tuo profilo Instagram, tipo @iltuonome.",
   "Confirm you're 18+ and accept the house rules.": "Conferma di avere 18+ anni e accetta le regole della casa.",
-  "This Instagram already has a confirmed request for this party. Log in with your code on your ticket page, or DM us.":
+  "This Instagram already has a confirmed request for this event. Log in with your code on your ticket page, or DM us.":
     "Questo Instagram ha già una richiesta confermata per questa serata. Entra con il tuo codice sulla pagina del biglietto, o scrivici.",
   "This invite link has already been used or isn't valid anymore.":
     "Questo link di invito è già stato usato o non è più valido.",
+  "Sign up first, then you can be a marketeer.": "Prima iscriviti, poi puoi diventare marketeer.",
   "Right now only guests who came before, and the friends they invite, can request a place. Requests open for everyone soon.":
     "Per ora possono richiedere un posto solo chi è già venuto e gli amici che invitano. Le richieste aprono per tutti a breve.",
 };
@@ -611,7 +612,7 @@ async function apiRequest(req, env) {
   // an unconfirmed request doesn't lock the handle: whoever proves the account by DM keeps it
   const dup = await env.DB.prepare("SELECT 1 FROM guests WHERE event = ? AND lower(ig) = ? AND verified = 1 AND status IN ('requested','waitlist','approved','paid','in')")
     .bind(ev.tag, ig).first();
-  if (dup) return json({ error: say("This Instagram already has a confirmed request for this party. Log in with your code on your ticket page, or DM us.", lang) }, 409);
+  if (dup) return json({ error: say("This Instagram already has a confirmed request for this event. Log in with your code on your ticket page, or DM us.", lang) }, 409);
   const returning = await isReturner(env, ig, ev.tag);
   let inviter = null;
   if (body.invite) {
@@ -659,7 +660,7 @@ async function apiRerequest(req, env) {
   const proven = g.status === "in" || Number(g.verified) === 1;
   const existing = await env.DB.prepare("SELECT token, verified FROM guests WHERE event = ? AND lower(ig) = ? AND status IN ('requested','waitlist','approved','paid','in') ORDER BY verified DESC LIMIT 1").bind(ev.tag, ig).first();
   // an old request nobody confirmed proves nothing: it must never open a ticket that may be someone else's
-  if (existing && !proven) return json({ error: "This Instagram already has a request for this party. Log in with your code on your ticket page, or DM us." }, 409);
+  if (existing && !proven) return json({ error: "This Instagram already has a request for this event. Log in with your code on your ticket page, or DM us." }, 409);
   if (existing && Number(existing.verified) === 1) return json({ ok: true, token: existing.token });
   const returning = await isReturner(env, ig, ev.tag);
   if (returnersOnly(ev) && !returning) return json({ error: "Early access is for guests who came before. Requests open for everyone soon." }, 409);
@@ -707,9 +708,9 @@ async function prAsk(req, env) {
     if (g) { ig = normIg(g.ig); name = clean(g.name, 60); token = g.token; }
   }
   // only with your own ticket link: an Instagram name is public, so it must never open a ticket or apply for someone else
-  if (!token || !ig || !name) return json({ need_place: true, error: say("Request your place first, then you can be a marketeer.", lang) }, 409);
+  if (!token || !ig || !name) return json({ need_place: true, error: say("Sign up first, then you can be a marketeer.", lang) }, 409);
   const here = await env.DB.prepare("SELECT 1 FROM guests WHERE token = ? AND event = ? AND status IN ('requested','waitlist','approved','paid','in')").bind(token, ev.tag).first();
-  if (!here) return json({ need_place: true, error: say("Request your place first, then you can be a marketeer.", lang) }, 409);
+  if (!here) return json({ need_place: true, error: say("Sign up first, then you can be a marketeer.", lang) }, 409);
   const row = await prRow(env, ev, ig);
   if (row && row.status === "no") return json({ error: say("You can’t be a marketeer for this event. DM us with questions.", lang) }, 409);
   if (row && row.status === "ok") return json({ ok: true, token, state: "ok" });
@@ -970,8 +971,8 @@ function eventJsonLd(ev) {
     endDate: end.toISOString(),
     eventStatus: "https://schema.org/EventScheduled",
     eventAttendanceMode: "https://schema.org/OfflineEventAttendanceMode",
-    description: `${ev.name}: a private student and Erasmus party in Perugia${ev.date_label ? " on " + ev.date_label : ""}${ev.doors ? ", doors " + ev.doors : ""}. Request your place on the guest list. 18+.`,
-    image: [ev.poster && /^https?:/.test(ev.poster) ? ev.poster : "https://perugiaparty.com/og-image.png?v=2", "https://perugiaparty.com/logo.png"],
+    description: `${ev.name}: a private student and Erasmus event in Perugia${ev.date_label ? " on " + ev.date_label : ""}${ev.doors ? ", doors " + ev.doors : ""}. Request your place on the guest list. 18+.`,
+    image: [ev.poster && /^https?:/.test(ev.poster) ? ev.poster : "https://perugiaparty.com/share-en.jpg", "https://perugiaparty.com/logo.png"],
     url: "https://perugiaparty.com/",
     inLanguage: "en",
     isAccessibleForFree: false,
@@ -984,108 +985,61 @@ function eventJsonLd(ev) {
   if (prices.length) data.offers = {
     "@type": "AggregateOffer", priceCurrency: "EUR",
     lowPrice: String(Math.min(...prices)), highPrice: String(Math.max(...prices)), offerCount: String(prices.length),
-    url: "https://perugiaparty.com/#request",
+    url: "https://perugiaparty.com/#sign-up",
     availability: ev.requests_open ? "https://schema.org/InStock" : "https://schema.org/PreOrder",
     validFrom: new Date(Number(ev.updated_at) || Date.now() - 864e5).toISOString(),
   };
   return JSON.stringify(data).replace(/</g, "\\u003c");
 }
+const HOME = {
+  en: { up: "Sign up", wait: "Join the waitlist", soon: "Sign-up opens soon. We email you.", full: "Sold out", poster: "Poster of" },
+  it: { up: "Iscriviti", wait: "Lista d’attesa", soon: "Le iscrizioni aprono presto. Ti scriviamo noi.", full: "Tutto esaurito", poster: "Locandina di" },
+};
+// The homepage. Always the new design: without an event it asks for an email address, with an event it shows the name and date and opens the sign-up window.
 async function homepage(req, env) {
-  // "Coming soon" switch in the admin panel: show the holding screen instead of the homepage.
-  // Only the secret preview link from the admin panel works (?preview=<key>).
   const u = new URL(req.url);
-  let ev0 = null; try { ev0 = await getEvent(env); } catch (e) {}
-  const pv = u.searchParams.get("preview");
-  // email accounts are on: the full new homepage, with sign-up, payment, ticket and profile. The splash switch still covers it during an open event
-  const own = { "/italian": "it", "/erasmus": "er" }[u.pathname] || "en";
-  if (accountsOn(env) && !(ev0 && Number(ev0.published) === 1 && Number(ev0.splash) === 1)) {
-    const page = await env.ASSETS.fetch(new Request(new URL("/home/app-" + own, u), { method: req.method }));
+  let ev = null; try { ev = await getEvent(env); } catch (e) {}
+  const live = !!(ev && Number(ev.published) === 1), pv = u.searchParams.get("preview");
+  // "Coming soon" switch in the admin panel, during an event. Only the secret preview link shows the homepage then (?preview=<key>)
+  if (live && Number(ev.splash) === 1 && !(ev.preview_key && pv && pv === ev.preview_key)) {
+    const soon = await env.ASSETS.fetch(new Request(new URL("/soon", u), req)), h = new Headers(soon.headers); h.set("cache-control", "no-store");
+    return new Response(soon.body, { status: 200, headers: h });
+  }
+  // email accounts are on: the full homepage of the mockup, with sign-up, payment, ticket and profile
+  if (accountsOn(env)) {
+    const page = await env.ASSETS.fetch(new Request(new URL("/home/app-" + ({ "/italian": "it", "/erasmus": "er" }[u.pathname] || "en"), u), { method: req.method }));
     if (page.ok) { const h = new Headers(page.headers); h.set("cache-control", "no-cache"); return new Response(page.body, { status: 200, headers: h }); }
   }
-  // no event is open: the new homepage. As soon as an event is published, the pages with the request form are back
-  if (!(ev0 && Number(ev0.published) === 1)) {
-    const page = await env.ASSETS.fetch(new Request(new URL("/home/" + own, u), { method: req.method }));
-    if (page.ok) { const h = new Headers(page.headers); h.set("cache-control", "no-cache"); return new Response(page.body, { status: 200, headers: h }); }
-  }
-  if (!(ev0 && ev0.preview_key && pv && pv === ev0.preview_key)) {
-    if (ev0 && Number(ev0.splash) === 1) {
-      const soon = await env.ASSETS.fetch(new Request(new URL("/soon", u), req));
-      const h = new Headers(soon.headers); h.set("cache-control", "no-store");
-      return new Response(soon.body, { status: 200, headers: h });
-    }
-  }
-  // one event read (reused from above), and the page + past nights fetched at the same time
-  const [res, nights] = await Promise.all([env.ASSETS.fetch(req), pastNightsHtml(env, u.pathname === "/italian" ? "it" : "en").catch(() => null)])
-  if (!res.ok || !(res.headers.get("content-type") || "").includes("text/html")) return res;
-  let ld = null; const ev1 = ev0;
-  try { if (ev1) ld = eventJsonLd(ev1); } catch (e) {}
-  const closed = !(ev1 && ev1.published && ev1.requests_open);
-  let rw = new HTMLRewriter();
-  // "Nights you missed": every party closed in the admin panel, newest first, colours cycling black / red / cream
-  if (nights) rw = rw.on("#nights-track", { element(el) { el.setInnerContent(nights, { html: true }); } });
-  // no party taking requests: mark the page so the request form is hidden from the first paint
-  if (closed) rw = rw.on("html", { element(el) { el.setAttribute("data-closed", ""); } });
-  // a party is out: show it right under the top, before everything else
-  if (ev1 && ev1.published) rw = rw.on("html", { element(el) { el.setAttribute("data-live", ""); } });
+  const page = await env.ASSETS.fetch(new Request(new URL({ "/italian": "/home/it", "/erasmus": "/home/er" }[u.pathname] || "/home/en", u), { method: req.method }));
+  if (!page.ok) return page;
+  const h = new Headers(page.headers); h.set("cache-control", "no-cache"); for (const k of ["etag", "last-modified", "content-length"]) if (live) h.delete(k);
+  const res = new Response(page.body, { status: 200, headers: h });
+  if (!live || req.method === "HEAD") return res;
+  const lang = u.pathname === "/italian" ? "it" : "en", T = HOME[lang], start = ev.starts_at ? new Date(ev.starts_at) : null;
+  const day = start && !isNaN(start) ? start.toLocaleDateString(lang === "it" ? "it-IT" : "en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "Europe/Rome" }) : String(ev.date_label || "");
+  const date = day.charAt(0).toUpperCase() + day.slice(1), when = [date, ev.doors].filter(Boolean).join(", "), name = String(ev.name || "");
+  const open = Number(ev.requests_open) === 1, full = open && (await soldOut(env, ev)), word = full ? T.wait : T.up;
+  let ld = null; try { ld = eventJsonLd(ev); } catch (e) {}
+  const poster = ev.poster ? (String(ev.poster).startsWith("data:") ? `/api/poster?v=${ev.updated_at || 0}` : /^(\/(?!\/)|https:\/\/perugiaparty\.com\/)/.test(ev.poster) ? String(ev.poster) : null) : null;
+  let rw = new HTMLRewriter()
+    .on("body", { element(el) { el.setAttribute("data-ev", open ? "open" : "soon"); } })
+    .on(".hero-experience", { element(el) { el.setInnerContent([name, lang === "it" ? day : date].filter(Boolean).join(", ")); el.setAttribute("class", "hero-subline hero-experience ev-line"); } })
+    .on(".edition-info h2.none", { element(el) { el.setInnerContent(name); el.setAttribute("data-long", name.length > 14 ? "1" : "0"); } })
+    .on(".edition-info .nl1", { element(el) { el.setInnerContent(full ? `${when}. ${T.full}` : open ? when : `${when}. ${T.soon}`); } });
+  if (poster) rw = rw.on("img.qm", { element(el) { el.setAttribute("src", poster); el.setAttribute("alt", `${T.poster} ${name}`); el.setAttribute("class", "qm poster"); } });
+  if (open) {
+    rw = rw.on("form.nl", { element(el) { el.replace(`<a class="btn ev-go" data-notify href="#sign-up">${word}</a>`, { html: true }); } })
+      .on("a[data-notify]", { element(el) { el.setAttribute("href", "#sign-up"); if (full) el.setInnerContent(word); } })
+      .on("dialog#su [data-send]", { element(el) { el.setInnerContent(word); } })
+      .on("dialog#su [data-when]", { element(el) { el.setInnerContent([name, lang === "it" ? day : date].filter(Boolean).join(", ")); } });
+    if (ev.turnstile_site_key && ev.turnstile_secret) rw = rw.on("#su-ts", { element(el) { el.setAttribute("data-key", String(ev.turnstile_site_key)); } });
+  } else rw = rw.on("dialog#su", { element(el) { el.remove(); } });
   if (ld) rw = rw.on("head", { element(el) { el.append(`<script type="application/ld+json">${ld}</script>`, { html: true }); } });
-  return (closed || ld || nights || (ev1 && ev1.published)) ? rw.transform(res) : res;
-}
-// Past parties: one shared list for the homepage slider, the /nights/<slug> pages and the sitemap
-async function pastNights(env) {
-  const rows = (await env.DB.prepare("SELECT name, site_title, site_line, site_line_it, site_seo, starts_at, closed_at FROM history ORDER BY closed_at DESC LIMIT 40").all()).results || [];
-  return rows.map((h) => {
-    let t = h.site_title;
-    if (!t) {
-      let n = String(h.name || "").trim();
-      if (n && n === n.toUpperCase()) n = n.charAt(0) + n.slice(1).toLowerCase(); // HALCOWEEN -> Halcoween
-      const d = new Date(h.starts_at || Number(h.closed_at) || Date.now());
-      t = `${n} ’${String(d.getUTCFullYear()).slice(2)}`;
-    }
-    const slug = t.toLowerCase().replace(/’(\d\d)\b/g, "20$1").normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-    const when = new Date(h.starts_at || Number(h.closed_at) || Date.now());
-    return { title: t, slug, line: h.site_line || "", line_it: h.site_line_it || h.site_line || "", seo: h.site_seo || "", when, exact: !!h.starts_at, closed: Number(h.closed_at) || 0 };
-  });
-}
-const escH = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
-async function pastNightsHtml(env, lang = "en") {
-  const rows = await pastNights(env);
-  if (!rows.length) return null;
-  return rows.map((h, i) => `<a class="night n${(i % 3) + 1}" href="https://www.instagram.com/perugiaparty/" target="_blank" rel="noopener"><p class="when">${lang === "it" ? (i === 0 ? "Ultima edizione" : "Edizione passata") : (i === 0 ? "Last edition" : "Past edition")}</p><div><h3>${escH(h.title)}</h3></div></a>`).join("");
-}
-async function nightPage(env, slug) {
-  const rows = await pastNights(env);
-  const h = rows.find((r) => r.slug === slug);
-  if (!h) return null;
-  const month = h.when.toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "Europe/Rome" });
-  const url = `https://perugiaparty.com/nights/${h.slug}`;
-  const desc = `${h.title}: a PerugiaParty student night in Perugia, ${month}. ${h.line}`.trim().slice(0, 160);
-  const ld = h.exact ? JSON.stringify({ "@context": "https://schema.org", "@type": "Event", name: `PerugiaParty · ${h.title}`, startDate: h.when.toISOString(), eventStatus: "https://schema.org/EventScheduled", eventAttendanceMode: "https://schema.org/OfflineEventAttendanceMode", location: { "@type": "Place", name: "Perugia city centre", address: { "@type": "PostalAddress", addressLocality: "Perugia", addressRegion: "Umbria", addressCountry: "IT" } }, organizer: { "@id": "https://perugiaparty.com/#org", name: "PerugiaParty", url: "https://perugiaparty.com/" }, url }).replace(/</g, "\\u003c") : "";
-  // ticket stub with the date, same flat style as the homepage illustrations
-  const dd = h.exact ? h.when.toLocaleDateString("en-GB", { day: "numeric", timeZone: "Europe/Rome" }) : "’" + String(h.when.getUTCFullYear()).slice(2);
-  const mm = (h.exact ? h.when.toLocaleDateString("en-GB", { month: "short", year: "numeric", timeZone: "Europe/Rome" }) : h.when.toLocaleDateString("en-GB", { month: "long", timeZone: "Europe/Rome" })).toUpperCase();
-  const stub = `<svg class="stub" viewBox="0 0 360 200" role="img" aria-label="${escH(h.title)} ticket stub"><rect width="360" height="200" fill="#e9dfcc"/><g transform="rotate(-5 180 100)"><rect x="80" y="52" width="200" height="96" rx="12" fill="#141210"/><circle cx="214" cy="52" r="9" fill="#e9dfcc"/><circle cx="214" cy="148" r="9" fill="#e9dfcc"/><path d="M214 64v72" stroke="#4a423b" stroke-width="2" stroke-dasharray="4 4"/><text x="100" y="100" font-family="sans-serif" font-weight="900" font-size="38" fill="#f4ead7">${escH(dd)}</text><text x="102" y="124" font-family="monospace" font-weight="700" font-size="13" fill="#e8392b">${escH(mm)}</text><text x="248" y="104" text-anchor="middle" font-family="monospace" font-weight="700" font-size="10" fill="#ffd23f" transform="rotate(90 248 100)">ADMIT ONE</text></g><g fill="#ffd23f"><circle cx="43" cy="30" r="2.5"/><circle cx="317" cy="46" r="2.5"/><rect x="288" y="18" width="5" height="5"/></g></svg>`;
-  const seo = h.seo || `${h.title} was a PerugiaParty night in ${month}: a private party for university and Erasmus students in the centre of Perugia, with an open bar and DJs at a student price. PerugiaParty is run by volunteers and works with a guest list: request a place on perugiaparty.com, confirm it on Instagram and get a personal QR ticket. Follow @perugiaparty for the next student party in Perugia.`;
-  const others = rows.filter((r) => r.slug !== h.slug).slice(0, 6).map((r) => `<a href="/nights/${r.slug}">${escH(r.title)}</a>`).join(" · ");
-  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>${escH(h.title)} · PerugiaParty, student party in Perugia</title>
-<meta name="description" content="${escH(desc)}">
-<link rel="canonical" href="${url}"><meta name="theme-color" content="#141210">
-<meta property="og:type" content="website"><meta property="og:title" content="${escH(h.title)} · PerugiaParty"><meta property="og:description" content="${escH(desc)}"><meta property="og:url" content="${url}"><meta property="og:image" content="https://perugiaparty.com/og-image.png?v=2"><meta name="twitter:card" content="summary_large_image">
-<link rel="icon" type="image/png" sizes="48x48" href="/favicon-v2.png"><link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<link rel="preload" href="/fonts/bowlby-400.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="/fonts/fonts.css?v=1"><link rel="stylesheet" href="/site.css?v=20261108b">
-<style>.np{max-width:640px;padding:9vh 0 10vh}.np .k{font-family:var(--f-mono);font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--red);margin:0 0 14px}.np h1{font-size:clamp(44px,9vw,84px);margin:0 0 16px}.np .l{font-size:clamp(18px,2.4vw,22px);margin:0 0 30px}.np .cta{display:flex;gap:10px;flex-wrap:wrap}.np .seo{font-size:15px;line-height:1.6;color:var(--muted);margin:0 0 30px;max-width:60ch}.np .more{margin-top:44px;color:var(--muted);font-size:15px}.np .stub{display:block;width:min(360px,100%);height:auto;border-radius:20px;margin:0 0 28px}</style>
-${ld ? `<script type="application/ld+json">${ld}</script>` : ""}
-</head><body><header class="top"><div class="wrap"><a class="mark" href="/"><img src="/brand/wordmark-2.png" alt="PerugiaParty" width="851" height="160"></a><nav aria-label="Main"><a class="btn" href="/#request">Next party</a></nav></div></header>
-<main class="wrap"><section class="np">${stub}<p class="k">Past edition · ${escH(month)}</p><h1>${escH(h.title)}</h1>${h.line ? `<p class="l">${escH(h.line)}</p>` : ""}<p class="seo">${escH(seo)}</p>
-<div class="cta"><a class="btn" href="/#request">See the next party</a><a class="btn outline" href="/#nights">All nights</a></div>
-${others ? `<p class="more">More nights: ${others}</p>` : ""}</section></main>
-<footer><div class="wrap"><a href="/" aria-label="PerugiaParty home"><img class="foot-mark" src="/brand/wordmark-5.png" alt="PerugiaParty" width="851" height="160" loading="lazy"></a><div class="meta"><p>Student parties · Perugia, Italia</p><nav aria-label="Footer"><a href="/italian" hreflang="it">Italiano</a><a href="/erasmus">Erasmus</a><a href="/privacy">Privacy</a></nav></div></div></footer></body></html>`;
-  return new Response(html, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=300" } });
+  return rw.transform(res);
 }
 async function sitemap(env) {
   const day = (t) => new Date(t).toISOString().slice(0, 10);
   const today = day(Date.now());
-  let nights = []; try { nights = await pastNights(env); } catch (e) {}
   const u = (loc, mod, pri, alt) => `  <url><loc>https://perugiaparty.com${loc}</loc><lastmod>${mod}</lastmod><priority>${pri}</priority>${alt || ""}</url>`;
   const alt = `<xhtml:link rel="alternate" hreflang="en" href="https://perugiaparty.com/"/><xhtml:link rel="alternate" hreflang="it" href="https://perugiaparty.com/italian"/>`;
   const body = `<?xml version="1.0" encoding="UTF-8"?>
@@ -1101,21 +1055,21 @@ async function llmsTxt(env) {
   const up = ev && ev.published && ev.name && ev.starts_at && new Date(ev.starts_at) > new Date();
   const range = up ? priceRange(ev) : null;
   const next = up
-    ? `## Next party\n\n- ${ev.name}${ev.date_label ? ", " + ev.date_label : ""}${ev.doors ? ", doors " + ev.doors : ""}\n`
+    ? `## Next event\n\n- ${ev.name}${ev.date_label ? ", " + ev.date_label : ""}${ev.doors ? ", doors " + ev.doors : ""}\n`
       + `- Where: Perugia city centre (exact location on the ticket after payment)\n`
       + (range ? `- Price: ${range.min === range.max ? euro(range.min) : `${euro(range.min)} to ${euro(range.max)}`}, service fee included, open bar\n` : "")
-      + `- Requests: ${ev.requests_open ? "open now on https://perugiaparty.com/#request" : "not open yet, follow @perugiaparty on Instagram"}\n`
-    : `## Next party\n\n- The next date is announced on Instagram (@perugiaparty) and on https://perugiaparty.com/\n`;
+      + `- Requests: ${ev.requests_open ? "open now on https://perugiaparty.com/#sign-up" : "not open yet, follow @perugiaparty on Instagram"}\n`
+    : `## Next event\n\n- The next date is announced on Instagram (@perugiaparty) and on https://perugiaparty.com/\n`;
   const body = `# PerugiaParty
 
-> PerugiaParty organises private student and Erasmus parties in Perugia, Italy (feste universitarie ed Erasmus a Perugia). Guest list only, 18+, in the city centre.
+> PerugiaParty organises private student and Erasmus events in Perugia, Italy (feste universitarie ed Erasmus a Perugia). Guest list only, 18+, in the city centre.
 
-PerugiaParty is for university and Erasmus students in Perugia who want a good night out and new people to meet. It is run by students, not for profit: what comes in goes back into the next night. Every party works with a guest list: you request a place, get approved, pay, and receive a personal ticket.
+PerugiaParty is for university and Erasmus students in Perugia who want a good night out and new people to meet. It is run by students, not for profit: what comes in goes back into the next night. Every event works with a guest list: you sign up, get approved, pay, and receive a personal ticket.
 
 ${next}
 ## How to join
 
-1. Request a place on https://perugiaparty.com/#request
+1. Sign up on https://perugiaparty.com/#sign-up
 2. Send your personal code to @perugiaparty on Instagram to confirm the request
 3. Once approved, pay by bank transfer before the deadline shown on your personal page
 4. Your ticket and the exact location appear on your personal page; bring photo ID
@@ -1124,22 +1078,22 @@ ${next}
 
 - City: Perugia, Umbria, Italy (centro storico)
 - Who: university and Erasmus students, 18+ only, photo ID at the door
-- Every party is themed and has an open bar
+- Every event is themed and has an open bar
 - Tickets come in rounds: the earlier the round, the lower the price. Each one carries a service fee that covers the booking, the site and the payment
 - A request is not a place: every request is checked by hand
 - Tickets are personal and cannot be transferred or refunded
 - Languages: English, Italian, and a page for Erasmus students
 - Instagram: https://www.instagram.com/perugiaparty/
 - Website: https://perugiaparty.com/
-${ev && Number(ev.pr_on) === 1 ? `- PR programme: bring ${Number(ev.pr_need) || 4} friends who have never been before and ${euro(Number(ev.pr_off) || 5)} comes off your own ticket (https://perugiaparty.com/pr)\n` : ""}
+${ev && Number(ev.pr_on) === 1 ? `- Marketeer programme: bring ${Number(ev.pr_need) || 4} friends who have never been before and ${euro(Number(ev.pr_off) || 5)} comes off your own ticket (https://perugiaparty.com/pr)\n` : ""}
 ## Links
 
-- [Homepage and request form](https://perugiaparty.com/)
+- [Homepage and sign-up](https://perugiaparty.com/)
 - [FAQ](https://perugiaparty.com/#faq)
 - [House rules](https://perugiaparty.com/#rules)
-- [Italiano](https://perugiaparty.com/it)
+- [Italiano](https://perugiaparty.com/italian)
 - [Erasmus in Perugia](https://perugiaparty.com/erasmus)
-- [Be a PR](https://perugiaparty.com/pr)
+- [Be a marketeer](https://perugiaparty.com/pr)
 - [Find your ticket](https://perugiaparty.com/ticket)
 - [Terms](https://perugiaparty.com/terms) · [Termini](https://perugiaparty.com/termini)
 - [Privacy](https://perugiaparty.com/privacy)
@@ -1165,7 +1119,7 @@ function manifest(url) {
     name: crew ? "PerugiaParty Crew" : "PerugiaParty", short_name: crew ? "PP Crew" : "PerugiaParty", id: crew ? "/crew" : "/ticket",
     description: crew ? "Tasks, shopping list, shifts and announcements for the PerugiaParty crew." : "Your PerugiaParty ticket, status and the programme on the night.",
     start_url: start, scope: "/", display: "standalone", orientation: "portrait",
-    background_color: "#141210", theme_color: "#141210",
+    background_color: "#090909", theme_color: "#090909",
     icons: [
       { src: "/icon-192.png", sizes: "192x192", type: "image/png" },
       { src: "/icon-512.png", sizes: "512x512", type: "image/png" },
@@ -1176,7 +1130,7 @@ function manifest(url) {
 
 // When Matt approves, marks paid or releases someone in the admin panel, tell them on Instagram.
 const ordinal = (n) => n + (["th", "st", "nd", "rd"][((n % 100) - 20) % 10] || ["th", "st", "nd", "rd"][n % 100] || "th");
-const euro = (n) => "€" + (Number(n) % 1 ? Number(n).toFixed(2).replace(".", ",") : Number(n));
+const euro = (n) => (Number(n) % 1 ? Number(n).toFixed(2).replace(".", ",") : Number(n)) + "€";
 // true on the day of the party (Rome time): then unpaid guests have to pay straight away
 const romeDay = (t) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Rome", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(t));
 const isPartyDay = (ev) => { const st = Date.parse(ev.starts_at); return Number.isFinite(st) && romeDay(st) === romeDay(Date.now()); };
@@ -1184,7 +1138,7 @@ const isPartyDay = (ev) => { const st = Date.parse(ev.starts_at); return Number.
 const isIt = (g) => g && g.lang === "it";
 const payNowText = (ev, g, pay) => isIt(g)
   ? `Oggi è la serata, quindi paga ${euro(pay)} subito con un bonifico istantaneo.`
-  : `Today is the party, so please pay ${euro(pay)} right now with an instant transfer (bonifico istantaneo).`;
+  : `The event is today, so please pay ${euro(pay)} right now with an instant transfer (bonifico istantaneo).`;
 /* the last week before the night: a normal transfer takes too long, so we ask for an instant one within the day */
 const isFinalWeek = (ev) => { const st = Date.parse(ev.starts_at); if (!Number.isFinite(st)) return false;
   const now = Date.now(); return now < st && romeDay(now) >= romeDay(st - 7 * 864e5); };
@@ -1252,8 +1206,8 @@ async function igReminders(env) {
     if (st && st.state === "ok" && st.counted < st.need) {
       const url = `perugiaparty.com/pr/${st.slug}`;
       const prText = isIt(g)
-        ? `Sei PR, ${String(g.name || "").split(" ")[0]}. Ti mancano ${st.need - st.counted} amici nuovi che pagano e ti restituiamo ${euro(st.off)}.\nIl tuo link: ${url} (${st.counted}/${st.need})\nPrima paghi il tuo biglietto: ${euro(pay)}.`
-        : `You're a PR, ${String(g.name || "").split(" ")[0]}. ${st.need - st.counted} more new friends who pay and you get ${euro(st.off)} back.\nYour link: ${url} (${st.counted}/${st.need})\nPay your own ticket first: ${euro(pay)}.`;
+        ? `Sei marketeer, ${String(g.name || "").split(" ")[0]}. Ti mancano ${st.need - st.counted} amici nuovi che pagano e ti restituiamo ${euro(st.off)}.\nIl tuo link: ${url} (${st.counted}/${st.need})\nPrima paghi il tuo biglietto: ${euro(pay)}.`
+        : `You're a marketeer, ${String(g.name || "").split(" ")[0]}. ${st.need - st.counted} more new friends who pay and you get ${euro(st.off)} back.\nYour link: ${url} (${st.counted}/${st.need})\nPay your own ticket first: ${euro(pay)}.`;
       const okPr = await igSend(env, ev, g.igsid, prText);
       if (!okPr) await env.DB.prepare("UPDATE guests SET ig_fail = 1 WHERE token = ?").bind(g.token).run();
       continue;
@@ -1345,6 +1299,7 @@ async function route(req, env) {
     if (url.pathname === "/manifest.webmanifest") return manifest(url);
     if (url.pathname.startsWith("/api/")) {
       try {
+        if (url.pathname === "/api/updates/join" && !updatesOn(env)) return await join(req, env, tooMany);
         if (url.pathname === "/api/event" && req.method === "GET") return await apiEvent(env);
         if (req.method === "POST" && url.pathname === "/api/request" && (await tooMany(req, env, "request"))) return slowDown();
         if (req.method === "POST" && url.pathname === "/api/rerequest" && (await tooMany(req, env, "rerequest"))) return slowDown();
@@ -1391,7 +1346,6 @@ async function route(req, env) {
     if (url.pathname === "/llms.txt") return llmsTxt(env);
     if (url.pathname === "/sitemap.xml") return sitemap(env);
 
-    if (url.pathname === "/old" || url.pathname.startsWith("/old/")) return oldSite(req, env, url, { getEvent, tooMany, slowDown });
     const own = /^\/home\/(?:app-)?(en|it|er)(\.html)?$/.exec(url.pathname);
     if (own) return Response.redirect(url.origin + { en: "/", it: "/italian", er: "/erasmus" }[own[1]], 301);
     // files of the new homepage: remembered for a year, but never a "not found" (during a rollout a file can be missing for a moment)
@@ -1399,6 +1353,7 @@ async function route(req, env) {
       const r = await env.ASSETS.fetch(req), h = new Headers(r.headers); h.set("cache-control", r.ok || r.status === 304 ? "public, max-age=31536000, immutable" : "no-store");
       return new Response(r.body, { status: r.status, headers: h });
     }
+    if (/^\/(italian|erasmus)\.html$/.test(url.pathname)) return Response.redirect(url.origin + url.pathname.slice(0, -5) + url.search, 301);
     if (url.pathname === "/index.html") return Response.redirect(url.origin + "/" + url.search, 301);
     if (url.pathname === "/it") return Response.redirect(new URL("/italian", url).toString(), 301);
     if (url.pathname === "/" || url.pathname === "/italian" || url.pathname === "/erasmus") return homepage(req, env);

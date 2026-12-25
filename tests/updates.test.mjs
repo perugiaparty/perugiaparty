@@ -82,7 +82,7 @@ test("Gmail trouble is told honestly, can be tried again, and logs nothing priva
   s.google.fail = 500; const r = await join("private@example.test"); assert.deepEqual([r.status, r.d.error], [502, "mail"]); s.google.fail = 0; assert.equal((await join("private@example.test")).d.ok, true);
   const l = JSON.stringify(s.logs); assert.ok(l.includes("gmail send 500")); assert.ok(!/private@|secret detail|fake-/.test(l + r.t));
 });
-test("switched off, everything is a 404", async () => { for (const a of ["join", "confirm", "stop"]) assert.equal((await post(off, a, { email: "a@example.test" })).status, 404); });
+test("switched off, the mail links are a 404 (the email field itself then only saves, see launch.test)", async () => { for (const a of ["confirm", "stop"]) assert.equal((await post(off, a, { email: "a@example.test" })).status, 404); });
 test("the test site only mails the test address", async () => { assert.equal((await post(only, "join", { email: "a@example.test" })).d.error, "test_only"); assert.equal((await post(only, "join", { email: "me@example.test" })).d.ok, true); assert.equal(only.google.mails.length, 1); assert.ok(only.google.mails[0].html.includes("http://localhost:8792/updates#confirm.")); });
 test("the night clean-up forgets old unconfirmed and stopped people only", async () => {
   const old = Date.now() - 31 * 864e5, ins = (e, c, ok, st) => s.DB.prepare("INSERT INTO updates_list (email, key_hash, created_at, confirmed_at, stopped_at) VALUES (?1, ?1, ?2, ?3, ?4)").bind(e, c, ok, st).run();

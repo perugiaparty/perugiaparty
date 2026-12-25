@@ -3,92 +3,97 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Be a PR · PerugiaParty</title>
+<title>Be a marketeer · PerugiaParty</title>
 <meta name="robots" content="noindex, follow">
 <meta name="description" content="Bring new friends to PerugiaParty and your own ticket drops.">
 <link rel="canonical" href="https://perugiaparty.com/pr">
-<meta name="theme-color" content="#141210">
+<meta name="theme-color" content="#090909">
 <link rel="icon" type="image/png" sizes="48x48" href="/favicon-v2.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<link rel="preload" href="/fonts/figtree-400.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="/fonts/bowlby-400.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/fonts/fonts.css">
-<link rel="stylesheet" href="/site.css">
+<link rel="preload" href="/fonts/syne-400-800.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/site.css?v=20261225a">
 <style>
 body{background:var(--cream);color:var(--ink);font-family:var(--f-body)}
 .wrap{max-width:640px;margin:0 auto;padding:28px 20px 70px}
 .top{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:26px}
 .top img{height:34px;width:auto;display:block}
-.top a{font-family:var(--f-mono);font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--ink);text-decoration:none}
+.top a{font-family:var(--f-mono);font-size:14px;color:var(--ink);text-decoration:none}
 .box{background:var(--ink);color:var(--cream);border-radius:26px;padding:clamp(24px,5vw,38px);display:grid;gap:18px}
 .box h1{font-family:var(--f-display);font-weight:400;font-size:clamp(34px,8vw,54px);line-height:.98;margin:0}
-.box .when{font-family:var(--f-mono);font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:#b9ab98;margin:0}
-.box p.lead{margin:0;font-size:16.5px;line-height:1.5;color:#cdbfa9}
+.box .when{font-family:var(--f-mono);font-size:14px;color:#d6d6d6;margin:0}
+.box p.lead{margin:0;font-size:16.5px;line-height:1.5;color:#d6d6d6}
 .box p.lead b{color:var(--cream)}
 form{display:grid;gap:15px}
-label{display:grid;gap:7px;font-family:var(--f-mono);font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:#b9ab98}
-input[type=text]{font:500 16px var(--f-body);color:var(--cream);background:#1d1815;border:1.5px solid rgba(244,234,215,.2);border-radius:14px;padding:14px 16px}
-input[type=text]:focus{outline:none;border-color:var(--red-glow,#ff4a3d);box-shadow:0 0 0 3px rgba(255,74,61,.18)}
-label.check{grid-template-columns:auto 1fr;align-items:start;gap:10px;font-family:var(--f-body);font-size:14px;letter-spacing:0;text-transform:none;color:#cdbfa9;line-height:1.45}
+label{display:grid;gap:7px;font-family:var(--f-mono);font-size:14px;color:#d6d6d6}
+input[type=text]{font:500 16px var(--f-body);color:var(--cream);background:#1b1b1b;border:1.5px solid rgba(255,255,255,.2);border-radius:14px;padding:14px 16px}
+input[type=text]:focus{outline:none;border-color:var(--red-glow,#e01212);box-shadow:0 0 0 3px rgba(255,74,61,.18)}
+label.check{grid-template-columns:auto 1fr;align-items:start;gap:10px;font-family:var(--f-body);font-size:14px;letter-spacing:0;text-transform:none;color:#d6d6d6;line-height:1.45}
 label.check input{width:20px;height:20px;accent-color:var(--red);margin-top:1px}
 label.check a{color:var(--cream)}
-button.send{justify-self:start;font:700 16px var(--f-body);border:0;border-radius:999px;padding:14px 26px;background:var(--red);color:#fff;cursor:pointer}
+button.send{justify-self:start;font:700 16px var(--f-body);border:0;border-radius:99px;padding:14px 26px;background:var(--red);color:#fff;cursor:pointer}
 button.send[disabled]{opacity:.6}
-.fine{font-size:13.5px;color:#b9ab98;line-height:1.5;margin:0}
-.done{background:#f6f2e8;color:var(--ink);border-radius:20px;padding:24px;display:grid;gap:8px}
+.fine{font-size:14px;color:#d6d6d6;line-height:1.5;margin:0}
+.done{background:#ececec;color:var(--ink);border-radius:20px;padding:24px;display:grid;gap:8px}
 .done b{font-family:var(--f-display);font-weight:400;font-size:26px}
-.done p{margin:0;font-size:15px;color:#6b6155;line-height:1.5}
-.done a.go{justify-self:start;font:700 15px var(--f-body);text-decoration:none;border-radius:999px;padding:12px 20px;background:var(--ink);color:var(--cream);margin-top:4px}
+.done p{margin:0;font-size:15px;color:#5c5c5c;line-height:1.5}
+.done a.go{justify-self:start;font:700 15px var(--f-body);text-decoration:none;border-radius:99px;padding:12px 20px;background:var(--ink);color:var(--cream);margin-top:4px}
 .how{display:grid;gap:12px;margin-top:26px}
 .how div{display:grid;grid-template-columns:34px 1fr;gap:14px;align-items:baseline;font-size:15.5px;line-height:1.45}
-.how i{font-style:normal;font-family:var(--f-mono);font-size:12px;letter-spacing:.08em;color:var(--red)}
-.err{color:#ff7a6e;font-size:14px;margin:0}
+.how i{font-style:normal;font-family:var(--f-mono);font-size:14px;color:var(--red)}
+.err{color:#ffb3ad;font-size:14px;margin:0}
 #slot{display:grid;gap:18px}
 #slot .done + .send{margin-top:2px}
 #ts{min-height:1px}
+
+html{background:#b90000}body{background:#b90000;min-height:100svh}.wrap{padding-top:14px}.top{margin-bottom:14px;position:static;background:none}.top img{height:50px}.top a{color:#fff;font-size:15px}
+.box{background:#fff;color:#111;border-radius:18px;gap:16px}.box h1{color:#111;font-size:clamp(38px,9vw,56px)}.box .when,.box p.lead,.fine,label,label.check{color:#444}.box p.lead b{color:#111}label{font-size:16px;font-weight:600}
+input[type=text]{background:#fff;color:#111;border:1.5px solid #bdbdbd;border-radius:6px}input[type=text]:focus{border-color:#111;box-shadow:0 0 0 2px #111}label.check{font-weight:500;font-size:15.5px}label.check a{color:#111}
+.many{border:0;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,1fr);gap:8px;min-width:0}.many legend{font-size:16px;font-weight:600;color:#444;margin-bottom:8px;padding:0}.many label{display:block;cursor:pointer}.many input{position:absolute;opacity:0;width:1px;height:1px;min-height:0}.many span{display:grid;place-items:center;height:52px;border:1.5px solid #bdbdbd;border-radius:6px;color:#111}.many :checked+span{background:#111;border-color:#111;color:#fff}.many :focus-visible+span{outline:3px solid #111;outline-offset:2px}
+button.send,.done a.go{justify-self:stretch;text-align:center;border-radius:4px;font:400 23px/1.1 var(--f-display);letter-spacing:.02em;text-transform:uppercase;padding:18px;min-height:60px}.done{padding:0;background:none}.err{color:#b90000;font-weight:600}.done b{text-transform:uppercase}
+.how{color:#fff;padding:0 4px}.how i{color:#fff;font-weight:700}
 </style>
 </head>
 <body>
 <div class="wrap">
   <div class="top">
-    <a href="/"><img src="/brand/wordmark-5.png" alt="PerugiaParty"></a>
-    <a href="/">Back to the party</a>
+    <a href="/"><img src="/brand/logo.png" alt="PerugiaParty" width="360" height="256"></a>
+    <a href="/">Back to the website</a>
   </div>
 
   <section class="box" id="box">
     <p class="when" id="when">PerugiaParty</p>
-    <h1>Be a PR.</h1>
-    <p class="lead" id="deal"><b>4 new friends who pay, €5 off your ticket.</b> You come fifth.</p>
+    <h1>Be a marketeer.</h1>
+    <p class="lead" id="deal"><b>4 new friends who pay, 5€ off your ticket.</b> You come fifth.</p>
     <div id="slot"></div>
   </section>
 
   <div class="how">
-    <div><i>01</i><span>You request your place and verify on Instagram.</span></div>
-    <div><i>02</i><span>Miltiad accepts you as a PR.</span></div>
+    <div><i>01</i><span>You sign up and confirm on Instagram.</span></div>
+    <div><i>02</i><span>We switch your own link on.</span></div>
     <div><i>03</i><span>Your link and QR appear on your ticket.</span></div>
-    <div><i>04</i><span>Your friends pay, you pay last with €5 off.</span></div>
+    <div><i>04</i><span>Your friends pay, you pay last with 5€ off.</span></div>
   </div>
 </div>
 
 <script>
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-const euro = n => "€" + (Number(n) % 1 ? Number(n).toFixed(2).replace(".", ",") : Number(n));
+const euro = n => (Number(n) % 1 ? Number(n).toFixed(2).replace(".", ",") : Number(n)) + "€";
 const isIt = (navigator.language || "en").toLowerCase().startsWith("it");
 const T = (en, it) => isIt ? it : en;
 const savedToken = () => { try { return localStorage.getItem("pp_token"); } catch(e){ return null; } };
 let EV = null, tsWidget = null;
 
-if (isIt) { document.documentElement.lang = "it"; document.title = "Fai il PR · PerugiaParty"; }
+if (isIt) { document.documentElement.lang = "it"; document.title = "Diventa marketeer · PerugiaParty"; }
 
 /* the page in two languages, same words as the Italian ticket page */
 const WORDS = {
-  back: ["Back to the party", "Torna alla festa"],
-  h1: ["Be a PR.", "Fai il PR."],
-  s01: ["You request your place and verify on Instagram.", "Chiedi il tuo posto e verifichi su Instagram."],
-  s02: ["Miltiad accepts you as a PR.", "Miltiad ti accetta come PR."],
+  back: ["Back to the website", "Torna al sito"],
+  h1: ["Be a marketeer.", "Diventa marketeer."],
+  s01: ["You sign up and confirm on Instagram.", "Ti iscrivi e confermi su Instagram."],
+  s02: ["We switch your own link on.", "Attiviamo il tuo link personale."],
   s03: ["Your link and QR appear on your ticket.", "Link e QR appaiono sul tuo biglietto."],
-  s04: ["Your friends pay, you pay last with €5 off.", "I tuoi amici pagano, tu paghi alla fine con €5 in meno."],
+  s04: ["Your friends pay, you pay last with 5€ off.", "I tuoi amici pagano, tu paghi alla fine con 5€ in meno."],
 };
 if (isIt) {
   document.querySelector(".top a:last-child").textContent = WORDS.back[1];
@@ -105,41 +110,40 @@ function deal(need, off) {
 /* 1. the form for someone without a place: one form for both, the place and the PR */
 function formHTML() {
   return `<form id="f">
-    <label>${T("Full name", "Nome e cognome")}<input type="text" id="name" maxlength="60" autocomplete="name" placeholder="${T("As on your ID", "Come sul documento")}" required></label>
-    <label>Instagram<input type="text" id="ig" maxlength="40" placeholder="@yourhandle" required></label>
-    <label>${T("How many can you bring", "Quanti ne puoi portare")}<input type="text" id="bring" maxlength="20" placeholder="4, 8, ${T("more", "di più")}"></label>
-    <label>${T("Who are they", "Chi sono")}<input type="text" id="who" maxlength="120" placeholder="${T("Erasmus, my course, the gym, ...", "Erasmus, il mio corso, la palestra, ...")}"></label>
-    <label class="check"><input type="checkbox" id="age"> <span>${T("I'm 18+, I'll bring photo ID and I accept the", "Ho 18+, porto un documento e accetto le")} <a href="/#rules">${T("house rules", "regole della casa")}</a> ${T("and the", "e i")} <a href="/terms">${T("terms", "termini")}</a>.</span></label>
+    <label>${T("Full name", "Nome e cognome")}<input type="text" id="name" maxlength="60" autocomplete="name" required></label>
+    <label>Instagram<input type="text" id="ig" maxlength="40" required></label>
+    <fieldset class="many"><legend>${T("How many friends", "Quanti amici")}</legend>${["1-3","4-8","9-13","14+"].map((v,i)=>`<label><input type="radio" name="bring" value="${v}"${i===1?" checked":""}><span>${v}</span></label>`).join("")}</fieldset>
+    <label class="check"><input type="checkbox" id="age"> <span>${T("I'm 18+, I'll bring photo ID and I accept the", "Ho 18+, porto un documento e accetto le")} <a href="/terms">${T("house rules", "regole della casa")}</a> ${T("and the", "e i")} <a href="/terms">${T("terms", "termini")}</a>.</span></label>
     <div id="ts"></div>
     <p class="err" id="err" hidden></p>
-    <button class="send" type="submit" id="send">${T("Request my place", "Chiedi il mio posto")}</button>
+    <button class="send" type="submit" id="send">${T("Sign up", "Iscriviti")}</button>
   </form>
-  <p class="fine">${T("You get your place first, like everyone. Miltiad then decides on the PR. New means never been before, once per party.", "Prima ottieni il posto, come tutti. Poi Miltiad decide sul PR. Nuovi vuol dire mai venuti prima, una volta a serata.")}</p>`;
+  <p class="fine">${T("New means never been before.", "Nuovi vuol dire mai venuti prima.")}</p>`;
 }
 
-/* 2. they already have a place for this party: one tap */
+/* 2. they already have a place for this event: one tap */
 function haveHTML(d) {
   const first = esc(String(d.name || "").split(" ")[0]);
   return `<div class="done"><b>${T("You have your place", "Hai il tuo posto")}, ${first}.</b>
-    <p>${T("Ask Miltiad to make you a PR. Your link then appears on your ticket.", "Chiedi a Miltiad di farti PR. Il link appare poi sul tuo biglietto.")}</p></div>
-    <button class="send" type="button" id="one">${T("Ask Miltiad", "Chiedi a Miltiad")}</button>
+    <p>${T("Request your own link. It then appears on your ticket.", "Richiedi il tuo link. Appare poi sul tuo biglietto.")}</p></div>
+    <button class="send" type="button" id="one">${T("Request my link", "Richiedi il link")}</button>
     <p class="err" id="err" hidden></p>`;
 }
-const waitHTML = (t) => `<div class="done"><b>${T("Miltiad has your request.", "Miltiad ha la tua richiesta.")}</b>
-  <p>${T("He answers on Instagram, usually the same day. Your link then appears on your ticket.", "Ti risponde su Instagram, di solito in giornata. Il link appare poi sul tuo biglietto.")}</p>
+const waitHTML = (t) => `<div class="done"><b>${T("We have your request.", "Abbiamo la tua richiesta.")}</b>
+  <p>${T("We answer on Instagram, usually the same day. Your link then appears on your ticket.", "Ti rispondiamo su Instagram, di solito in giornata. Il link appare poi sul tuo biglietto.")}</p>
   ${t ? `<a class="go" href="${T("/ticket.html", "/biglietto.html")}?t=${encodeURIComponent(t)}">${T("My ticket", "Il mio biglietto")}</a>` : ""}</div>`;
-const okHTML = (t) => `<div class="done"><b>${T("You are a PR.", "Sei PR.")}</b>
+const okHTML = (t) => `<div class="done"><b>${T("You are a marketeer.", "Sei marketeer.")}</b>
   <p>${T("Your link, your QR and who paid are on your ticket.", "Link, QR e chi ha pagato sono sul tuo biglietto.")}</p>
   ${t ? `<a class="go" href="${T("/ticket.html", "/biglietto.html")}?t=${encodeURIComponent(t)}">${T("My ticket", "Il mio biglietto")}</a>` : ""}</div>`;
 /* their ticket is from an older party: a place for this one comes first */
-const againHTML = () => `<div class="done"><b>${T("Request your place first", "Prima chiedi il tuo posto")}.</b>
-  <p>${T("Being a PR starts with your own place for this night. Request it, then come back here.", "Il PR parte dal tuo posto per questa serata. Chiedilo e poi torna qui.")}</p>
-  <a class="go" href="/#request">${T("Request a place", "Chiedi un posto")}</a></div>`;
+const againHTML = () => `<div class="done"><b>${T("Sign up first", "Prima iscriviti")}.</b>
+  <p>${T("Being a marketeer starts with your own place for this night. Sign up, then come back here.", "Tutto parte dal tuo posto per questa serata. Chiedilo e poi torna qui.")}</p>
+  <a class="go" href="/#sign-up">${T("Sign up", "Iscriviti")}</a></div>`;
 
 function mountForm() {
   $("slot").innerHTML = formHTML();
   if (EV && EV.turnstile) {
-    window.onTs = () => { try { tsWidget = turnstile.render("#ts", { sitekey: EV.turnstile, theme: "dark", size: "flexible" }); } catch(e){} };
+    window.onTs = () => { try { tsWidget = turnstile.render("#ts", { sitekey: EV.turnstile, theme: "light", size: "flexible" }); } catch(e){} };
     const sc = document.createElement("script");
     sc.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?onload=onTs&render=explicit";
     sc.async = true; document.head.appendChild(sc);
@@ -153,11 +157,11 @@ async function submitNew(e) {
   err.hidden = true;
   if (!$("age").checked) { err.textContent = T("Confirm you're 18+ and accept the house rules.", "Conferma che hai 18+ e accetti le regole."); err.hidden = false; return; }
   send.disabled = true; send.textContent = T("Sending...", "Invio...");
-  const bring = $("bring").value.trim(), who = $("who").value.trim();
+  const bring = (document.querySelector("[name=bring]:checked") || {}).value || "", who = "";
   try {
     const r = await fetch("/api/request", { method: "POST", headers: { "content-type": "application/json" },
       body: JSON.stringify({ name: $("name").value.trim(), ig: $("ig").value.trim(), phone: "",
-        intro: [T("Wants to be a PR", "Vuole fare il PR"), bring && T("can bring ", "può portare ") + bring, who].filter(Boolean).join(". "),
+        intro: [T("Wants to be a marketeer", "Vuole fare il marketeer"), bring && T("can bring ", "può portare ") + bring, who].filter(Boolean).join(". "),
         bring, who, pr_ask: true, age: true, rules: true, lang: isIt ? "it" : "en",
         turnstile: (window.turnstile && tsWidget !== null) ? turnstile.getResponse(tsWidget) : "" }) });
     const d = await r.json();
@@ -167,7 +171,7 @@ async function submitNew(e) {
   } catch (ex) {
     err.textContent = ex.message || T("Something went wrong.", "Qualcosa è andato storto.");
     err.hidden = false;
-    send.disabled = false; send.textContent = T("Request my place", "Chiedi il mio posto");
+    send.disabled = false; send.textContent = T("Sign up", "Iscriviti");
     try { if (window.turnstile && tsWidget !== null) turnstile.reset(tsWidget); } catch(e){}
   }
 }
@@ -183,7 +187,7 @@ async function askWithToken(t) {
     $("slot").innerHTML = d.state === "ok" ? okHTML(d.token || t) : waitHTML(d.token || t);
   } catch (ex) {
     if (err) { err.textContent = ex.message || T("Something went wrong.", "Qualcosa è andato storto."); err.hidden = false; }
-    if (btn) { btn.disabled = false; btn.textContent = T("Ask Miltiad", "Chiedi a Miltiad"); }
+    if (btn) { btn.disabled = false; btn.textContent = T("Request my link", "Richiedi il link"); }
   }
 }
 

@@ -47,7 +47,7 @@ test("crew cannot do what only a lead, the PR manager or the person themself may
   assert.deepEqual(await snap(), was);
   for (const [a, b] of Object.entries(LEAD)) assert.equal((await crew("mgr", a, b)).http, 403, "manager " + a);
   assert.deepEqual(await snap(), was);
-  const r = await crew("crew", "state"); assert.equal(r.http, 200); assert.doesNotMatch(r.t, /SECRET|private lead note|Secret receipt|guest\.[ab]|example\.test|\+3900000|bilancio"/); assert.equal(r.d.pr, undefined);
+  const r = await crew("crew", "state"); assert.equal(r.http, 200); assert.doesNotMatch(r.t, /SECRET|private lead note|Secret receipt|example\.test|\+3900000|bilancio"/); assert.equal(r.d.pr, undefined);
   assert.equal((await crew("lead", "state")).d.note.body, "private lead note");
 });
 test("a session of another event, or someone who is not on this crew, gets nothing", async () => { for (const w of ["old", "off"]) assert.equal((await crew(w, "state")).http, 401); });

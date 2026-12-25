@@ -7,36 +7,34 @@
 <meta name="robots" content="index, follow">
 <meta name="description" content="How PerugiaParty handles your name, Instagram and WhatsApp for its guest lists, and how to have your data deleted.">
 <link rel="canonical" href="https://perugiaparty.com/privacy">
-<meta name="theme-color" content="#141210">
+<meta name="theme-color" content="#090909">
 <link rel="icon" type="image/png" sizes="48x48" href="/favicon-v2.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<link rel="preload" href="/fonts/figtree-400.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="/fonts/bowlby-400.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/fonts/fonts.css?v=1">
-<link rel="stylesheet" href="/site.css?v=20261108b">
+<link rel="preload" href="/fonts/syne-400-800.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/site.css?v=20261225a">
 <script src="/notify.js?v=20261013g" defer></script>
 <style>
 main{padding-block:clamp(40px,7vh,72px) 80px}
 .pv{max-width:860px;margin-inline:auto;display:grid;gap:clamp(28px,4vw,44px)}
 .pv h1{font-size:clamp(44px,9vw,76px);margin:6px 0 0}
-.pv .k{font-family:var(--f-mono);font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+.pv .k{font-family:var(--f-mono);font-size:14px;color:var(--muted)}
 .pv h2{font-family:var(--f-body);font-weight:800;font-size:19px;margin:0 0 12px}
 .promise{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
 .promise div{background:var(--ink);color:var(--cream);border-radius:18px;padding:18px}
 .promise b{display:block;font-family:var(--f-display);font-weight:400;font-size:22px;line-height:1.05;margin-bottom:6px}
-.promise b span{color:#ff4a3d}.promise p{font-size:14px;color:#b9ab98;margin:0}
+.promise b span{color:#e01212}.promise p{font-size:14px;color:#d6d6d6;margin:0}
 .rows{display:grid;gap:8px}
-.rows div{display:grid;grid-template-columns:170px 1fr;gap:16px;background:#e9dfcc;border-radius:14px;padding:14px 16px;font-size:15px;line-height:1.45}
+.rows div{display:grid;grid-template-columns:170px 1fr;gap:16px;background:#ececec;border-radius:14px;padding:14px 16px;font-size:15px;line-height:1.45}
 .rows dt{font-weight:800}.rows dd{margin:0;color:var(--ink-2)}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.box{background:#e9dfcc;border-radius:18px;padding:18px 20px;font-size:15px;line-height:1.5}
+.box{background:#ececec;border-radius:18px;padding:18px 20px;font-size:15px;line-height:1.5}
 .box h2{font-size:16px;margin-bottom:6px}
 .del{background:var(--red);color:var(--cream);border-radius:20px;padding:22px 24px;display:grid;gap:10px}
 .del h2{font-family:var(--f-display);font-weight:400;font-size:26px;margin:0}
 .del p{margin:0;font-size:15px}.del code{background:rgba(0,0,0,.2);padding:2px 8px;border-radius:6px;font-family:var(--f-mono)}
 .del .btn{justify-self:start;background:var(--cream);color:var(--ink);border-color:var(--cream)}
 .small{font-size:14px;color:var(--muted)}
-.legal{font-size:13.5px;line-height:1.6;color:var(--muted)}
+.legal{font-size:14px;line-height:1.6;color:var(--muted)}
 .legal h2{font-family:var(--f-body);font-weight:800;font-size:17px;color:var(--ink)}
 .legal h3{font-family:var(--f-body);font-weight:700;font-size:14px;color:var(--ink);margin:22px 0 6px}
 .legal p{margin:0 0 10px;max-width:none}.legal ul{margin:0 0 10px;padding-left:18px;display:grid;gap:4px}
@@ -46,8 +44,8 @@ main{padding-block:clamp(40px,7vh,72px) 80px}
 <body>
 <header class="top">
   <div class="wrap">
-    <a class="mark" href="/"><img src="/brand/wordmark-2.png" alt="PerugiaParty" width="851" height="160"></a>
-    <nav aria-label="Main"><a class="btn" id="nav-cta" href="/#request">Request a place</a></nav>
+    <a class="mark" href="/"><img src="/brand/logo.png" alt="PerugiaParty" width="360" height="256"></a>
+    <nav aria-label="Main"><a class="btn" id="nav-cta" href="/#sign-up">Sign up</a></nav>
   </div>
 </header>
 <main class="wrap">
@@ -74,7 +72,8 @@ main{padding-block:clamp(40px,7vh,72px) 80px}
       <p><b>2.7 Photo pages.</b> After an event, guests who signed up can open a page with a link to the event photos for a limited time, by logging in with their Instagram username and personal code. We record the access only to the extent technically necessary to check that you were on the guest list.</p>
       <p><b>2.8 Photographs and videos at events.</b> Photographs and short videos may be taken at our events and shared with guests or on our Instagram account. If you do not want to appear, tell a member of the crew at the event or send us a direct message, and we will avoid photographing you or remove the content where possible.</p>
       <p><b>2.9 Crew members.</b> If you volunteer as crew, we also process the data needed to coordinate the event: your name, username, password (stored only as a salted cryptographic hash), Instagram username, the tasks and purchases assigned to you, expenses you submit for reimbursement, your attendance and shifts, and the notes and messages you add to the crew dashboard.</p>
-      <p><b>2.10 Your account.</b> If you sign up on the website, we keep your email address, name, Instagram username, optional phone number and optional photo, and your password, which is stored only as a salted cryptographic hash, so nobody can read it. We use your email address to confirm that it is yours, to log you in, to let you choose a new password and to send you your ticket. If you continue as a guest, no account and no password are kept.</p>
+      <p><b>2.10 Email updates.</b> If you leave your email address on the homepage, we store the address, your language and the time, only to email you about our events.</p>
+      <p><b>2.11 Your account.</b> If you sign up on the website, we keep your email address, name, Instagram username, optional phone number and optional photo, and your password, which is stored only as a salted cryptographic hash, so nobody can read it. We use your email address to confirm that it is yours, to log you in, to let you choose a new password and to send you your ticket.</p>
       <p>We do not ask for, and ask you not to send us, special categories of data within the meaning of Article 9 GDPR (for example data about health, religion or sexual orientation). We do not check or store identity document numbers: a photo ID is only looked at by the door staff to confirm your name and age, and no copy is made.</p>
 
       <h3>3. Purposes and legal bases of the processing</h3>
@@ -87,6 +86,7 @@ main{padding-block:clamp(40px,7vh,72px) 80px}
       <p><b>(f) Sending you service messages about your request and your ticket</b> by Instagram direct message, WhatsApp or browser notification (for example approval, payment reminders and the location of the event). Legal basis: performance of the contract (Article 6(1)(b) GDPR) and, for browser notifications, your consent given through your browser (Article 6(1)(a) GDPR), which you can withdraw at any time by switching notifications off.</p>
       <p><b>(g) Keeping records of payments and expenses</b> where required by applicable tax and accounting rules. Legal basis: compliance with a legal obligation (Article 6(1)(c) GDPR).</p>
       <p><b>(h) Establishing, exercising or defending legal claims.</b> Legal basis: our legitimate interest (Article 6(1)(f) GDPR).</p>
+      <p><b>(i) Sending you email updates about our events</b>, if you left your email address for this. Legal basis: your consent (Article 6(1)(a) GDPR), which you can withdraw at any time, by the link in every email or by a message to @perugiaparty.</p>
       <p>Where we rely on legitimate interest, we have balanced our interest against your rights and freedoms and consider that the processing is limited, expected by guests of a private event and not intrusive. You may object to it at any time (see section 8).</p>
 
       <h3>4. Is providing your data required?</h3>
@@ -108,6 +108,7 @@ main{padding-block:clamp(40px,7vh,72px) 80px}
       <p>Some of the providers listed in section 5 are based in, or use servers in, the United States and other countries outside the European Economic Area. Where this happens, the transfer is based on the European Commission’s adequacy decision of 10 July 2023 on the EU-U.S. Data Privacy Framework, for providers certified under it, or on the Standard Contractual Clauses adopted by the European Commission (Article 46(2)(c) GDPR), together with the additional safeguards those providers apply. You can obtain more information about these safeguards by contacting us.</p>
 
       <h3>7. How long we keep your data</h3>
+      <p>Email addresses left for updates are kept until you stop the emails or ask us to delete them.</p>
       <p>Request, verification and ticket data are kept for as long as we organise events, so that we can recognise returning guests and give them priority, unless you ask us to delete them earlier. Guest lists of past events are reviewed and cleaned up regularly. Payment and expense records are kept for as long as required by applicable tax and accounting rules, normally up to ten years. The request counter described in section 2.5 is deleted automatically, normally within one hour. Data stored on your device stays there until you delete it. Instagram and WhatsApp conversations remain on those services under Meta’s retention rules; we delete our own copies when you ask us to delete your data. Data needed to establish or defend legal claims may be kept for the applicable limitation period.</p>
 
       <h3>8. Your rights</h3>
@@ -136,10 +137,9 @@ main{padding-block:clamp(40px,7vh,72px) 80px}
 </main>
 <footer>
   <div class="wrap">
-    <img class="foot-mark" src="/brand/wordmark-5.png" alt="PerugiaParty" width="851" height="160" loading="lazy">
-    <p class="sign">Tonight we party. Tomorrow we forget. <span>Later, it's the best night you've ever had.</span></p>
+    <img class="foot-mark" src="/brand/logo.png" alt="PerugiaParty" width="360" height="256" loading="lazy">
+    <p class="sign">Themed student events in Perugia</p>
     <div class="meta">
-      <p>Independent nights · Perugia, Italia</p>
       <nav aria-label="Footer">
         <a href="/privacy">Privacy</a>
         <a href="/terms">Terms</a>

@@ -100,3 +100,43 @@ test("crew: the admin panel link and an old phone change their key for a cookie,
   await mk("matt", "Old password 1", 1); const id = (await all("SELECT id FROM crew"))[0].id, p = "a".repeat(32); await run("INSERT INTO crew_sess (token, crew_id, event, expires) VALUES (?, ?, NULL, ?)", p, id, Date.now() + 9e6);
   assert.equal((await post("/api/crew/state", { token: p })).status, 401); const a = await post("/api/crew/pass", { pass: p }); assert.equal(a.status, 200); assert.equal((await post("/api/crew/state", {}, undefined, a.c)).status, 200); assert.equal((await post("/api/crew/pass", { pass: p })).status, 401);
 });
+
+// ---- crew page ----
+const NIGHT = ["crew_party (crew_id INTEGER, event TEXT, going TEXT, arrive TEXT, role TEXT, here_at INTEGER, UNIQUE(crew_id,event))","crew_sess (token TEXT PRIMARY KEY, crew_id INTEGER, event TEXT, expires INTEGER)","crew_spend (id INTEGER PRIMARY KEY, event TEXT, crew_id INTEGER, item TEXT, amount REAL, cat TEXT, shop TEXT, repaid INTEGER DEFAULT 0, repaid_at INTEGER, created_at INTEGER, created_by INTEGER)","crew_need (id INTEGER PRIMARY KEY, event TEXT, kind TEXT, phase TEXT, due TEXT, doff INTEGER, blocker INTEGER, item TEXT, qty TEXT, cat TEXT, shop TEXT, owner INTEGER, done INTEGER DEFAULT 0, done_by INTEGER, done_at INTEGER, created_at INTEGER, created_by INTEGER)","crew_note (crew_id INTEGER PRIMARY KEY, body TEXT, updated_at INTEGER)","crew_shift (id INTEGER PRIMARY KEY, event TEXT, crew_id INTEGER, role TEXT, start TEXT, end TEXT, created_at INTEGER)","crew_risk (id INTEGER PRIMARY KEY, event TEXT, risk TEXT, plan TEXT, created_at INTEGER)","crew_decision (id INTEGER PRIMARY KEY, event TEXT, body TEXT, author TEXT, created_at INTEGER)","crew_retro (crew_id INTEGER, event TEXT, good TEXT, bad TEXT, change TEXT, updated_at INTEGER, UNIQUE(crew_id,event))","plan (id INTEGER PRIMARY KEY, name TEXT, date_label TEXT, starts_at TEXT, doors TEXT, venue TEXT, venue_note TEXT, capacity INTEGER, status TEXT, shared INTEGER, money TEXT)","plan_job (id INTEGER PRIMARY KEY, plan_id INTEGER, title TEXT, who TEXT, note TEXT, done INTEGER, done_at INTEGER, done_by TEXT, sort INTEGER)"];
+const TOK = { bar: "a".repeat(32), dj: "b".repeat(32), out: "c".repeat(32), lead: "d".repeat(32), barista: "e".repeat(32) };
+const CK = {}, crew = (a, tok, body = {}) => post("/api/crew/" + a, body, undefined, CK[tok] || "__Host-pp_crew=" + (TOK[tok] || tok));
+const night = async () => {
+  for (const s of NIGHT) await run("CREATE TABLE IF NOT EXISTS " + s);
+  for (const t of ["crew", "crew_party", "crew_sess", "crew_news"]) await run("DELETE FROM " + t);
+  await run("INSERT INTO crew (id, name, user, lead, approved) VALUES (1,'Bar Person','bar',0,1),(2,'Dina Example','dj',0,1),(3,'Other Night','out',0,1),(4,'Lead Person','lead',1,1),(5,'Bruno Example','barista',0,1)");
+  await run("INSERT INTO crew_party (crew_id, event, role) VALUES (1,'NEW','Bar'),(2,'NEW','DJ'),(3,'OLD','Bar'),(4,'NEW','DJ'),(5,'NEW',' barista ')");
+  let i = 0; for (const [k, ev] of [["bar", "NEW"], ["dj", "NEW"], ["out", "OLD"], ["lead", "NEW"], ["barista", "NEW"]]) await run("INSERT INTO crew_sess (token, crew_id, event, expires) VALUES (?, ?, ?, ?)", TOK[k], ++i, ev, Date.now() + 1e6);
+  for (const k in TOK) CK[k] = (await post("/api/crew/pass", { pass: TOK[k] })).c;
+  await guest(V, "NEW", "@giulia", "paid", 1);
+};
+test("crew page: no login or the crew of another event gets nothing", async () => {
+  await night(); for (const t of ["z".repeat(32), "", TOK.out, "out"]) for (const a of ["state", "sos", "ask"]) { const r = await crew(a, t, { what: 0, where: 0 }); assert.equal(r.status, 401); assert.ok(!r.t.includes("Giulia")); }
+  assert.equal((await all("SELECT 1 FROM crew_news")).length, 0);
+});
+test("crew page: the guest list never has the ticket link, code or phone", async () => {
+  await night(); await run("UPDATE guests SET phone = '+39 000', note = 'SECRET'").catch(() => run("UPDATE guests SET phone = '+39 000'"));
+  const r = await crew("state", "bar"); assert.equal(r.d.guests[0].n, "Giulia Rossi"); for (const x of [V, "VVVVVV", "+39 000", "SECRET"]) assert.ok(!r.t.includes(x), x);
+});
+test("DJ and Barista only get messages, everything else is refused", async () => {
+  await night(); for (const who of ["dj", "barista"]) {
+    const r = await crew("state", who); assert.equal(r.status, 200); assert.ok(!r.t.includes("Giulia")); for (const k of ["guests", "crew", "needs", "spends", "attendance", "plans", "bilancio", "pr"]) assert.ok(!(k in r.d), k);
+    for (const a of ["sos", "ask", "news_add", "need_add", "spend_add", "role", "me", "note", "here", "shift_add", "risk_add", "decision_add", "pr_add"]) assert.equal((await crew(a, who, { what: 0, where: 0, id: 2, role: "" })).status, 403, a);
+  }
+  assert.ok((await crew("state", "lead")).d.guests, "a lead keeps everything, also with the DJ role");
+});
+test("a message for the DJ reaches the DJ and not the bar or the rest of the crew", async () => {
+  await night(); assert.equal((await crew("ask", "bar", { what: 0 })).status, 200);
+  assert.equal((await crew("state", "dj")).d.news[0].body, "Music down"); for (const w of ["barista", "bar"]) assert.equal((await crew("state", w)).d.news.length, 0);
+  await run("UPDATE crew_party SET role = NULL WHERE crew_id = 2"); assert.equal((await crew("ask", "bar", { what: 1 })).status, 409);
+});
+test("emergency and ask only take the fixed buttons, and a double tap sends one", async () => {
+  await night(); for (const b of [{}, { what: "Free drinks", where: 0 }, { what: 99, where: 0 }, { what: -1, where: 0 }, { what: 0, where: "x" }, { what: "0", where: "0" }, { what: "length", where: 0 }]) assert.equal((await crew("sos", "bar", b)).status, 400);
+  assert.equal((await crew("ask", "bar", { what: "text" })).status, 400);
+  await Promise.all(Array.from({ length: 6 }, () => crew("sos", "bar", { what: 0, where: 1 }))); const n = await all("SELECT body, author FROM crew_news"); assert.deepEqual(n, [{ body: "Emergency: Fight, bar", author: "Bar Person" }]);
+  assert.equal((await crew("state", "dj")).d.news.length, 1);
+});
