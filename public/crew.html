@@ -299,7 +299,8 @@ h3{margin:0 0 6px}.card{margin-bottom:12px;padding:20px}.mu{color:var(--soft);fo
 @media(max-width:759px){.emg{grid-template-columns:1fr 1fr}.nums{grid-template-columns:1fr 1fr}.uh{display:none}.ub{grid-template-columns:auto auto 1fr auto;gap:0 14px}.ub .n{grid-column:1/4}.ub em{grid-column:4;grid-row:1}.ub span:empty{display:none}.notif{flex-wrap:wrap}.notif p{flex:1 1 200px}}
 body{font-variant-numeric:lining-nums}.emg:has([data-sosat]){grid-template-columns:repeat(4,1fr)}
 @media(max-width:759px){.emg:has([data-sosat]){grid-template-columns:1fr 1fr}}
-.asks{margin-bottom:0}.asks button{background:#090909;min-height:56px}@media(min-width:760px){.asks{grid-template-columns:repeat(4,1fr)}}
+*{font-variant-numeric:lining-nums!important}
+.brand .rl{display:inline-block;margin:4px 0 0 6px;padding:0 11px;vertical-align:1px;border-radius:99px;background:var(--red);color:#fff;font:600 15px/1.5 var(--f-body)}.asks{margin-bottom:0}.asks button{background:#090909;min-height:56px}@media(min-width:760px){.asks{grid-template-columns:repeat(4,1fr)}}
 </style>
 </head>
 <body class="auth">
@@ -610,7 +611,8 @@ document.addEventListener("click", async (e) => {
 function draw() {
   if (!S) return; const at0 = document.activeElement, back = at0 && at0.id === "cq" ? at0.selectionStart : null;
   $("#evname").textContent = S.event.name || "Crew";
-  $("#evsub").textContent = [S.event.date, first(S.me.name) + (S.me.lead ? " · lead" : S.small ? (S.small === "dj" ? " · DJ" : " · Barista") : "")].filter(Boolean).join(" · ");
+  $("#evsub").textContent = [S.event.date, first(S.me.name)].filter(Boolean).join(" · ");
+  const mine = S.small ? (S.small === "dj" ? "DJ" : "Barista") : S.me.lead ? "Lead" : S.me.role; if (mine) { const r = document.createElement("b"); r.className = "rl"; r.textContent = mine; $("#evsub").append(" ", r); }
   document.querySelectorAll("#tabs button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.tab === tab)));
   $("#view").innerHTML = pageView();
   const f = document.querySelector("[data-autofocus]"); if (f) f.focus();
