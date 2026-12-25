@@ -3,7 +3,7 @@ import { newKey, sha, cookie, withCookie, fromHere } from "./session.js";
 import { apiCrew, crewDm, crewApprovedDms, crewNewsPush } from "./crew.js";
 import { nameGender, ita } from "./names.js";
 import { oldSite } from "./old.js";
-import { apiUpdates, giveOffer, cleanUpdates, offerOff, sendNews, sendOffers, updatesOn } from "./updates.js";
+import { apiUpdates, giveOffer, cleanUpdates, offerOff, sendNews, sendOffers, sendWaiting, updatesOn } from "./updates.js";
 import { accountsOn, apiAccount, statusMails, cleanAccounts } from "./account.js";
 // PerugiaParty site worker: serves the static site and a small JSON API.
 // Guests only ever see their own record, looked up by a long random token.
@@ -1309,7 +1309,7 @@ export default {
   },
   async scheduled(event, env, ctx) {
     if (new Date().getMinutes() === 0) ctx.waitUntil(igLog(env, "cron", event.cron));
-    if (event.cron === "* * * * *") { ctx.waitUntil(tickIfDue(env)); ctx.waitUntil(igEnsureSubscribed(env)); if (accountsOn(env)) ctx.waitUntil(statusMails(env, ACC).catch(() => {})); if (updatesOn(env)) ctx.waitUntil(sendNews(env).catch(() => {}).then(() => sendOffers(env)).catch(() => {})); return; }
+    if (event.cron === "* * * * *") { ctx.waitUntil(tickIfDue(env)); ctx.waitUntil(igEnsureSubscribed(env)); if (accountsOn(env)) ctx.waitUntil(statusMails(env, ACC).catch(() => {})); if (updatesOn(env)) ctx.waitUntil(sendWaiting(env).catch(() => {}).then(() => sendNews(env)).catch(() => {}).then(() => sendOffers(env)).catch(() => {})); return; }
     ctx.waitUntil(refreshIgToken(env));
     if (updatesOn(env)) ctx.waitUntil(cleanUpdates(env).catch(() => {}));
     if (accountsOn(env)) ctx.waitUntil(cleanAccounts(env).catch(() => {}));

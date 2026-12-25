@@ -149,6 +149,27 @@ export async function sendNews(env) {
   return sent;
 }
 
+/* ---- people who left their email before this version was on (key_hash "wait:...") ----
+   Each of them gets one "Confirm your email". Claimed first, so nobody gets it twice. */
+export async function sendWaiting(env) {
+  if (!mailReady(env) || String(env.AUTH_SECRET || "").length < 32) return 0;
+  const day = "mails:" + new Date().toISOString().slice(0, 10), used = await env.DB.prepare("SELECT n FROM hits WHERE k = ?").bind("a:" + day).first(), room = Math.min(BATCH, PER_DAY - ((used && used.n) || 0));
+  if (room <= 0) return 0;
+  const { results } = await env.DB.prepare("SELECT email, lang, key_hash FROM updates_list WHERE key_hash LIKE 'wait:%' AND stopped_at IS NULL ORDER BY created_at LIMIT ?").bind(room).all();
+  let sent = 0;
+  for (const u of results) {
+    const key = await mac(env, "updates|" + u.email), site = env.SITE || "https://perugiaparty.com";
+    const got = await env.DB.prepare("UPDATE updates_list SET key_hash = ?1, created_at = ?2 WHERE email = ?3 AND key_hash = ?4").bind(await sha(key), Date.now(), u.email, u.key_hash).run();
+    if (!got.meta.changes) continue;
+    try { await sendMail(env, u.email, confirmMail(site, key, u.lang, env.ACCOUNTS === "on" ? `${site}/#confirm.${key}` : undefined)); await over(env, day, PER_DAY, 2 * DAY); sent++; } catch (e) {
+      console.error("waiting failed:", /^(google token|gmail send) \d+$/.test(e.message) ? e.message : "network");
+      if (e.message === "gmail send 400") continue;
+      await env.DB.prepare("UPDATE updates_list SET key_hash = ?1 WHERE email = ?2 AND confirmed_at IS NULL").bind(u.key_hash, u.email).run(); break; // Gmail is down: next minute again
+    }
+  }
+  return sent;
+}
+
 /* ---- five euro off, once per person ----
    Matt, 24 Dec 2026: everyone who ever signed up for an earlier event gets it by itself, once, on the next event they sign up for.
    It belongs to their Instagram. No place in the end: it moves along to the next event. Came or paid: gone for good. */
@@ -246,7 +267,7 @@ async function stop(env, k) {
 /* every night: forget who never confirmed, and who stopped, after 30 days */
 export async function cleanUpdates(env) {
   const old = Date.now() - 30 * DAY;
-  await env.DB.batch([env.DB.prepare("DELETE FROM updates_list WHERE (confirmed_at IS NULL AND created_at < ?1) OR stopped_at < ?1").bind(old),
+  await env.DB.batch([env.DB.prepare("DELETE FROM updates_list WHERE (confirmed_at IS NULL AND created_at < ?1 AND key_hash NOT LIKE 'wait:%') OR stopped_at < ?1").bind(old),
     env.DB.prepare("DELETE FROM updates_sent WHERE news_id IN (SELECT id FROM updates_news WHERE done_at < ?1)").bind(old),
     // came in, or paid for a night that is over: the five euro is used for good
     env.DB.prepare("UPDATE updates_offers SET used_at = ?1 WHERE used_at IS NULL AND EXISTS (SELECT 1 FROM guests g WHERE g.event = updates_offers.event AND lower(g.ig) = updates_offers.ig AND COALESCE(g.price, 0) > 0 AND (g.status = 'in' OR (g.status = 'paid' AND g.event <> COALESCE((SELECT tag FROM event WHERE id = 1), ''))))").bind(Date.now()),

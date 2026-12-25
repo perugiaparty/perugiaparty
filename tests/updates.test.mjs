@@ -177,3 +177,11 @@ test("the theme email takes the photo and colours of the theme, and refuses brok
     assert.equal(m.raw.replace(/\r\n/g, "").includes(good), !!yes); assert.equal(m.html.includes("#5a1fa0") && m.html.includes("#110914"), !!yes); assert.ok(!m.html.includes("<script>"));
   }
 });
+test("people who left their email before the emails were on get one confirm email, once, also when Gmail was down", async () => {
+  const add = (e, lang, at = 1) => s.DB.prepare("INSERT INTO updates_list (email, lang, key_hash, created_at) VALUES (?1, ?2, ?3, ?4)").bind(e, lang, "wait:" + e, at).run();
+  await add("w1@example.test", "en"); await add("w2@example.test", "it", 2);
+  await (await s.mf.getWorker()).scheduled({ cron: "17 4 * * *" }); await new Promise((r) => setTimeout(r, 200)); assert.equal((await rows()).length, 2); // waiting people are not cleaned up
+  s.google.fail = 500; await tick(); assert.ok((await rows()).every((r) => r.key_hash.startsWith("wait:"))); s.google.fail = 0; s.google.mails.length = 0;
+  await Promise.all([tick(), tick()]); await tick(); assert.deepEqual(s.google.mails.map((m) => m.to + m.subject).sort(), ["w1@example.testConfirm your email", "w2@example.testConferma la tua email"]);
+  assert.ok((await rows()).every((r) => /^[0-9a-f]{64}$/.test(r.key_hash) && !r.confirmed_at)); assert.equal((await post(s, "confirm", { k: s.google.mails[0].key })).d.ok, true);
+});
