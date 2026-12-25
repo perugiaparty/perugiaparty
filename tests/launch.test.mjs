@@ -27,6 +27,9 @@ test("every picture, style and link of the new homepage exists", async () => {
   for (const p of ["/", "/italian", "/erasmus"]) { const { t } = await get(p), css = fs.readFileSync(PUB + "/home/home.css", "utf8");
     for (const [, u] of [...t.matchAll(/(?:src|href)="(\/[^"#?]*)/g), ...css.matchAll(/url\(["']?(\/[^"')?]+)/g)]) assert.ok([200, 301].includes((await get(u)).status), u); }
 });
+test("shared links show the new share picture and text", async () => {
+  for (const [p, l, w] of [["/", "en", "New month"], ["/italian", "it", "Ogni mese"], ["/erasmus", "er", "New city"]]) { const { t } = await get(p); assert.ok(t.includes(`property="og:image" content="https://perugiaparty.com/share-${l}.jpg"`)); assert.match(t, new RegExp(`og:title" content="[^"]*${w}`)); assert.equal((await get(`/share-${l}.jpg`)).status, 200); }
+});
 test("a missing file is never remembered, a real one is", async () => {
   const a = await get("/home/nothing.webp"), b = await get("/home/home.css?v=1"); assert.deepEqual([a.status, a.h.get("cache-control")], [404, "no-store"]); assert.equal(b.status, 200); assert.match(b.h.get("cache-control"), /immutable/);
 });
