@@ -128,8 +128,8 @@
     me.events.forEach(function (e) { var h = tpl.cloneNode(true), d = new Date(e.starts_at || NaN), x = all("dd", h); set(q("summary b", h), e.name); set(q("summary span", h), isNaN(d) ? "" : d.toLocaleDateString(loc(), { day: "numeric", month: "long", year: "numeric" })); var em = q("em", h), came = e.status === "in"; set(em, came ? say("You came", "C’eri") : say("Missed out", "Te lo sei perso")); em.classList.toggle("ms", !came); if (!e.code) h.classList.add("nc"); if (x[0]) x[0].parentElement.remove(); set(x[1], e.code || "–"); all("button", h).forEach(function (b) { b.remove(); }); box.append(h); });
     all("[data-m]", P).forEach(function (b) { var t = b.textContent; if (/all devices|tutti i dispositivi/i.test(t)) { b.removeAttribute("data-m"); b.dataset.outall = ""; } else (b.closest("li") || b).remove(); });
   }
-  function ctas() { // signed up already: the button says what is next for you
-    var t = tk && tok && ev.published && { requested: ["See my request", "La mia richiesta"], waitlist: ["See my request", "La mia richiesta"], approved: ["Pay", "Paga"], paid: ["Show my ticket", "Il mio biglietto"], in: ["Show my ticket", "Il mio biglietto"] }[tk.status];
+  function ctas() { // signed up and email confirmed: the button is your ticket (Matt, 25 Dec 2026). Not for who was declined, removed or too late
+    var t = tk && tok && ev.published && /^(requested|waitlist|approved|paid|in)$/.test(tk.status) && ["My ticket", "Il mio biglietto"];
     B.classList.toggle("has", !!t);
     if (t) all(".open.cta[data-req]", document).forEach(function (b) { set(b, say(t[0], t[1])); });
   }
