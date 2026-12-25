@@ -66,7 +66,7 @@ async function me(env, s, ev) {
   const now = mine.filter((g) => ev && g.event === ev.tag), cur = now.find((g) => ACTIVE.includes(`'${g.status}'`)) || now[0], a = s.account;
   const p = a && (await env.DB.prepare("SELECT (SELECT jpeg FROM account_photos WHERE account_id = a.id) jpeg, a.pw_hash <> '' pw FROM accounts a WHERE a.id = ?").bind(a.id).first());
   // past events without you. Was there a guest with your Instagram but another or no email? Then we say nothing: only the owner of that email may see it
-  const missed = a ? (await env.DB.prepare("SELECT h.name, h.starts_at FROM history h WHERE h.tag IS NOT NULL AND h.starts_at IS NOT NULL AND NOT EXISTS (SELECT 1 FROM guests g WHERE g.event = h.tag AND ((g.email = ?1 AND g.email_verified_at IS NOT NULL) OR (lower(g.ig) = ?2 AND g.status IN ('paid','in')))) ORDER BY h.starts_at DESC LIMIT 40").bind(s.email, String(a.ig).toLowerCase()).all()).results.map((h) => ({ ...h, status: "missed", code: null, in_at: null })) : [];
+  const missed = a ? (await env.DB.prepare("SELECT h.name, h.starts_at FROM history h WHERE h.tag IS NOT NULL AND h.starts_at IS NOT NULL AND NOT EXISTS (SELECT 1 FROM guests g WHERE g.event = h.tag AND ((g.email = ?1 AND g.email_verified_at IS NOT NULL) OR (?2 <> '' AND lower(g.ig) = ?2 AND g.status IN ('paid','in')))) ORDER BY h.starts_at DESC LIMIT 40").bind(s.email, String(a.ig).toLowerCase()).all()).results.map((h) => ({ ...h, status: "missed", code: null, in_at: null })) : [];
   return { in: true, email: s.email, account: a ? { name: a.name, ig: a.ig, phone: a.phone || "", pw: !!(p && p.pw) } : null, photo: p ? p.jpeg : null, token: cur ? cur.token : null,
     events: mine.filter((g) => !ev || g.event !== ev.tag).map(({ name, starts_at, status, code, in_at }) => ({ name, starts_at, status, code, in_at })).concat(missed).sort((x, y) => (Date.parse(y.starts_at) || 0) - (Date.parse(x.starts_at) || 0)) };
 }
@@ -191,18 +191,20 @@ async function request(env, b, s, H) {
   if (!ev || !ev.published || !ev.requests_open || !ev.tag) return say("Sign-ups are closed right now.", "Le iscrizioni sono chiuse adesso.");
   const a = s.account, name = a ? a.name : H.clean(b.name, 80), raw = a ? a.ig : H.clean(b.ig, 40), phone = a ? a.phone || "" : H.clean(b.phone, 30), handle = raw.replace(/^(https?:\/\/)?(www\.|m\.)?instagram\.com\//i, "").replace(/[/?#].*$/, "").replace(/^@+/, "").toLowerCase();
   if (name.length < 2) return say("Add your full name.", "Aggiungi nome e cognome.");
-  if (!/^(?!\.)(?!.*\.\.)[a-z0-9._]{1,30}$/.test(handle) || /\.$/.test(handle) || !/[a-z0-9]/.test(handle)) return say("Add your Instagram, like @yourname.", "Aggiungi il tuo Instagram, tipo @iltuonome.");
+  // Instagram is a choice (Matt, 25 Dec 2026). Filled in = it has to be right
+  if (handle && (!/^(?!\.)(?!.*\.\.)[a-z0-9._]{1,30}$/.test(handle) || /\.$/.test(handle) || !/[a-z0-9]/.test(handle))) return say("Check your Instagram, like @yourname. Or leave it empty.", "Controlla il tuo Instagram, tipo @iltuonome. Oppure lascialo vuoto.");
   if (b.rules !== true) return say("Please tick the box.", "Spunta la casella.");
   // a password is a choice, after the ticket. Without one the email link opens the account
   const noPw = !a && b.password && weak(b.password, lang, [s.email, name.toLowerCase(), handle]); if (noPw) return out({ error: noPw }, 409);
   if (await over(env, "ask:" + (await mac(env, "email|" + s.email)).slice(0, 24), 12, 60 * MIN)) return no("slow", 429);
-  const ig = "@" + handle;
-  if (await H.isBlocked(env, ig)) return say("We can’t accept a request from this Instagram. DM us if you think this is a mistake.", "Non possiamo accettare una richiesta da questo Instagram. Scrivici se pensi sia un errore.");
+  const ig = handle ? "@" + handle : "";
+  // someone we blocked does not get in by leaving the Instagram empty
+  if ((await H.isBlocked(env, ig)) || (await env.DB.prepare("SELECT 1 FROM guests g JOIN people p ON p.ig = lower(g.ig) WHERE g.email = ? AND g.email_verified_at IS NOT NULL AND p.blocked = 1 LIMIT 1").bind(s.email).first())) return say("We can’t accept a request from this Instagram. DM us if you think this is a mistake.", "Non possiamo accettare una richiesta da questo Instagram. Scrivici se pensi sia un errore.");
   const mine = await env.DB.prepare(`SELECT token FROM guests WHERE event = ? AND email = ? AND status IN ${ACTIVE} LIMIT 1`).bind(ev.tag, s.email).first();
   if (mine) return out({ ok: true, token: mine.token });
   const taken = ["This Instagram already signed up with another email. Log in with that email, or DM us.", "Questo Instagram è già iscritto con un’altra email. Entra con quella, o scrivici."];
-  if (!a && (await env.DB.prepare("SELECT 1 FROM accounts WHERE ig = ? AND email <> ?").bind(ig, s.email).first())) return say(...taken);
-  const returning = await H.isReturner(env, ig, ev.tag);
+  if (!a && ig && (await env.DB.prepare("SELECT 1 FROM accounts WHERE ig = ? AND email <> ?").bind(ig, s.email).first())) return say(...taken);
+  const returning = (await H.isReturner(env, ig, ev.tag)) || !!(await env.DB.prepare("SELECT 1 FROM guests WHERE email = ? AND email_verified_at IS NOT NULL AND event <> ? AND status = 'in' LIMIT 1").bind(s.email, ev.tag).first());
   let by = null;
   if (b.invite) { const i = await H.resolveInvite(env, ev, String(b.invite)); if (i && i.left > 0 && i.ig !== ig) by = i.ig; }
   if (!by && b.pr) { const p = await env.DB.prepare("SELECT ig FROM pr WHERE event = ? AND slug = ? AND status = 'ok'").bind(ev.tag, H.prSlugify(b.pr)).first(); if (p && H.normIg(p.ig) !== ig) by = H.normIg(p.ig); }
@@ -215,15 +217,15 @@ async function request(env, b, s, H) {
     // in one step, so two taps or two people with the same Instagram can never both get in, and the last place is never given twice
     try {
       r = await env.DB.prepare(`INSERT INTO guests (token, event, name, ig, phone, note, status, created_at, invited_by, is_returning, vcode, verified, lang, email, email_verified_at, code, ticket, price, approved_at, deadline)
-        SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, 0, ?12, ?13, ?8, ?14, ?15, ?16, ?17, ?18 WHERE NOT EXISTS (SELECT 1 FROM guests WHERE event = ?2 AND (lower(ig) = ?4 OR email = ?13) AND status IN ${ACTIVE})
+        SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, 0, ?12, ?13, ?8, ?14, ?15, ?16, ?17, ?18 WHERE NOT EXISTS (SELECT 1 FROM guests WHERE event = ?2 AND ((?4 <> '' AND lower(ig) = ?4) OR email = ?13) AND status IN ${ACTIVE})
         AND (?7 <> 'approved' OR ((?19 <= 0 OR (SELECT COUNT(*) FROM guests WHERE event = ?2 AND status IN ('approved','paid','in') AND COALESCE(ticket,'') <> 'crew') < ?19)
           AND (?20 < 0 OR (SELECT COUNT(*) FROM guests WHERE event = ?2 AND status IN ('approved','paid','in') AND ticket = ?15) <= ?20)))`)
         .bind(token, ev.tag, name, ig, phone, intro, status, now, by, returning ? 1 : 0, H.newVcode(ev.tag), lang, s.email, ...(auto ? [`PP-${ev.tag}-${H.newVcode("").slice(-4)}`, tier, price, now, until] : [null, null, null, null, null]),
           Number(ev.capacity) > 0 ? Math.max(0.5, Number(ev.capacity) - Math.max(0, Number(ev.offline_going) || 0)) : 0, auto ? await H.tierCount(env, ev, tier) : -1).run();
     } catch (e) { if (/UNIQUE/.test(e.message) && i < 4) continue; throw e; } // that door code exists already: another one
-    if (r.meta.changes || !auto || (await env.DB.prepare(`SELECT 1 FROM guests WHERE event = ?1 AND (lower(ig) = ?2 OR email = ?3) AND status IN ${ACTIVE}`).bind(ev.tag, ig, s.email).first())) break; // someone was just before you: look again at the price and the places
+    if (r.meta.changes || !auto || (await env.DB.prepare(`SELECT 1 FROM guests WHERE event = ?1 AND ((?2 <> '' AND lower(ig) = ?2) OR email = ?3) AND status IN ${ACTIVE}`).bind(ev.tag, ig, s.email).first())) break; // someone was just before you: look again at the price and the places
   }
-  if (!r.meta.changes) { const again = await env.DB.prepare(`SELECT token FROM guests WHERE event = ? AND email = ? AND status IN ${ACTIVE} LIMIT 1`).bind(ev.tag, s.email).first(); return again ? out({ ok: true, token: again.token }) : say(...taken); }
+  if (!r.meta.changes) { const again = await env.DB.prepare(`SELECT token FROM guests WHERE event = ? AND email = ? AND status IN ${ACTIVE} LIMIT 1`).bind(ev.tag, s.email).first(); return again ? out({ ok: true, token: again.token }) : ig ? say(...taken) : say("That didn’t work. Try again.", "Non ha funzionato. Riprova."); }
   await H.upsertPerson(env, ig, name, phone);
   await H.giveOffer(env, ig, ev.tag).catch(() => {});
   if (b.guest === true && !a) { // no account: this browser is logged out again, their email still opens the ticket
@@ -232,6 +234,6 @@ async function request(env, b, s, H) {
   }
   const pw = a ? null : b.password ? await hashed(env, b.password) : ["", ""]; // empty = no password yet, nobody can log in with one
   if (!a) await env.DB.prepare("INSERT OR IGNORE INTO accounts (id, email, name, ig, phone, lang, pw_salt, pw_hash, created_at, pw_changed_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?8, ?9, ?7, ?7)").bind(crypto.randomUUID(), s.email, name, ig, phone, lang, now, ...pw).run();
-  if (!a) await igPhoto(env, ev, s.email, ig).catch(() => {});
+  if (!a && ig) await igPhoto(env, ev, s.email, ig).catch(() => {});
   return out({ ok: true, token });
 }

@@ -89,7 +89,7 @@ test("not logged in, other sites and wrong input get nothing", async () => {
   assert.equal((await b.call("/api/account/start", { email: "a@example.test" }, { origin: "https://evil.test" })).http, 403);
   for (const email of ["", "x", "a@b", "a@example.test\r\nBcc: x@y.zz", ["a@example.test"], null]) assert.equal((await b.call("/api/account/start", { email })).error, "email");
   await link(b, "a@example.test");
-  for (const o of [{ name: "" }, { ig: "" }, { ig: "a b" }, { ig: "<b>" }, { rules: "yes" }]) assert.equal((await b.call("/api/account/request", form(o))).http, 409);
+  for (const o of [{ name: "" }, { ig: "a b" }, { ig: "<b>" }, { rules: "yes" }]) assert.equal((await b.call("/api/account/request", form(o))).http, 409);
   await s.doIt.closed(); assert.equal((await b.call("/api/account/request", form())).http, 409); await s.doIt.closed();
 });
 test("the cookie is locked down, log out works, also everywhere", async () => {
@@ -175,4 +175,25 @@ test("an email with a password: ask for it, send nothing. Forgot still sends, an
   const r = await b.call("/api/account/start", { email: "Known@example.test" }); assert.equal(r.ok, true); assert.equal(r.password, true); assert.equal(r.email, undefined); assert.equal(s.google.mails.length, n); assert.equal((await b.call("/api/account/me")).in, false);
   assert.equal((await b.call("/api/account/start", { email: "new@example.test" })).password, undefined); await s.DB.prepare("DELETE FROM hits WHERE k LIKE 'a:incool:%'").run(); assert.equal((await b.call("/api/account/start", { email: m, forgot: true })).password, undefined); assert.equal(s.google.mails.length, n + 2);
   let last; for (let i = 0; i < 24; i++) last = await b.call("/api/account/start", { email: m }); assert.equal(last.error, "slow");
+});
+test("Instagram is a choice: without one you sign up, pay and get in, and two such people never mix", async () => {
+  const a = browser(), b = browser(); await link(a, "a@example.test"); await link(b, "b@example.test");
+  const x = await a.call("/api/account/request", form({ ig: "" })), y = await b.call("/api/account/request", form({ name: "Bea Neri", ig: undefined })); assert.equal(x.ok, true); assert.equal(y.ok, true); assert.notEqual(x.token, y.token);
+  assert.deepEqual([(await row(x.token)).ig, (await row(x.token)).status, (await row(y.token)).status], ["", "approved", "approved"]);
+  assert.equal((await a.call("/api/account/request", form({ ig: "" }))).token, x.token); // the same person again: the same place
+  const m = await a.call("/api/account/me"); assert.equal(m.account.ig, ""); assert.equal(m.token, x.token); assert.equal((await b.call("/api/account/me")).token, y.token);
+  await s.doIt.paid(x.token); const t = await ticket(a, x.token); assert.equal(t.status, "paid"); assert.ok(t.code); assert.equal(t.ig, "");
+  assert.equal((await s.DB.prepare("SELECT COUNT(*) n FROM people WHERE ig = '' OR ig LIKE '@~%'").first()).n, 0);
+});
+test("marketeer without Instagram: own link, friends without Instagram count once each, who came before does not", async () => {
+  const a = browser(); await link(a, "m@example.test"); const { token } = await a.call("/api/account/request", form({ name: "Mia Verdi", ig: "" }));
+  assert.equal((await a.call("/api/pr/ask", { token })).state, "ok"); let t = await ticket(a, token); assert.equal(t.pr.state, "ok"); assert.equal(t.pr.slug, "mia");
+  await s.DB.prepare("INSERT INTO guests (token, code, event, name, ig, status, email, created_at) VALUES ('oldoldoldoldoldoldoldold', 'OLD-1', 'OLD', 'Old Friend', '', 'in', 'f3@example.test', 1)").run();
+  for (const i of [1, 2, 3]) { await fresh(); const f = browser(); await link(f, `f${i}@example.test`); const r = await f.call("/api/account/request", form({ name: "Friend " + "ABC"[i - 1], ig: "", pr: "mia" })); assert.equal(r.ok, true); await s.doIt.paid(r.token); }
+  t = await ticket(a, token); assert.deepEqual([t.pr.friends.length, t.pr.counted, t.pr.back], [3, 2, 2]); assert.ok(!/@~/.test(JSON.stringify(t)));
+  const other = browser(); await link(other, "z@example.test"); const z = await other.call("/api/account/request", form({ name: "Zoe Blu", ig: "" })); assert.equal((await ticket(other, z.token)).pr.state, "none"); // nobody else without Instagram gets their link
+});
+test("someone we blocked does not get in by leaving the Instagram empty", async () => {
+  await s.DB.prepare("INSERT INTO people (ig, name, blocked, created_at) VALUES ('@bad.guest', 'Bad', 1, 1)").run(); await s.DB.prepare("INSERT INTO guests (token, code, event, name, ig, status, email, email_verified_at, created_at) VALUES ('badbadbadbadbadbadbadbad', 'BAD-1', 'OLD', 'Bad', '@bad.guest', 'in', 'bad@example.test', 1, 1)").run();
+  const b = browser(); await link(b, "bad@example.test"); assert.equal((await b.call("/api/account/request", form({ ig: "" }))).http, 409);
 });

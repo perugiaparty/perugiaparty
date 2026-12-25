@@ -4,5 +4,5 @@ CREATE TABLE IF NOT EXISTS login_links (
   email TEXT NOT NULL,
   expires_at INTEGER NOT NULL
 );
-CREATE UNIQUE INDEX IF NOT EXISTS accounts_ig ON accounts(ig); -- one account per Instagram
+CREATE UNIQUE INDEX IF NOT EXISTS accounts_ig ON accounts(ig) WHERE ig <> ''; -- one account per Instagram. Without Instagram it is empty
 ALTER TABLE guests ADD COLUMN approved_mailed_at INTEGER;       -- when "You're in" went to their email

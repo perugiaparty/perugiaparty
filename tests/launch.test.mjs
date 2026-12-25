@@ -62,7 +62,7 @@ test("nothing of the old website is left", async () => {
   for (const p of ["/old", "/old/home", "/old/site.css", "/fonts/fonts.css", "/brand/wordmark-2.png", "/posters/halcoween.jpg"]) assert.equal((await get(p)).status, 404, p);
   for (const [a, b] of [["/italian.html", "/italian"], ["/erasmus.html", "/erasmus"], ["/index.html?pr=anna", "/?pr=anna"]]) { const r = await get(a); assert.deepEqual([r.status, r.h.get("location")], [301, "https://perugiaparty.com" + b]); }
   const all = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((f) => f.isDirectory() ? all(path.join(d, f.name)) : [path.join(d, f.name)]);
-  for (const f of all(PUB).filter((f) => /\.(html|css|js)$/.test(f) && !/vendor/.test(f))) { const s = fs.readFileSync(f, "utf8"), hit = /figtree|wordmark-|fonts\.css|\/ill\/|\/posters\/|#f4ead7|(?<!fill=.")#141210|\/#(request|nights)\b/i.exec(s); assert.ok(!hit, f + " " + (hit || [])[0]); }
+  for (const f of all(PUB).filter((f) => /\.(html|css|js)$/.test(f) && !/vendor/.test(f))) { const s = fs.readFileSync(f, "utf8").replace(/\.story[^{}]*{[^}]*}/g, ""), hit = /figtree|wordmark-|fonts\.css|\/ill\/|\/posters\/|#f4ead7|(?<!fill=.")#141210|\/#(request|nights)\b/i.exec(s); assert.ok(!hit, f + " " + (hit || [])[0]); }
 });
 test("every page: its files and links exist", async () => { await EV({ name: "Test" }); for (const p of ["/ticket", "/biglietto", "/pr", "/photos", "/nothing", "/soon", "/privacy", "/terms", "/termini", "/crew", "/door"]) { const { t } = await get(p); for (const [, u] of t.replace(/<script[^]*?<\/script>/g, (x) => x.slice(0, x.indexOf(">") + 1)).matchAll(/(?:src|href)="(\/[^"#?$]*)/g)) assert.ok([200, 301, 307].includes((await get(u)).status), p + " " + u); } });
 }

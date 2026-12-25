@@ -24,6 +24,7 @@
   function real(root) {
     var a = me.account || {}, n = (tk && tk.name) || a.name || "", first = n.split(" ")[0], R = [["Marta Bianchi", n], ["marta@example.com", me.email || mail], ["@martabianchi", a.ig || (tk && tk.ig) || ""], ["PP-ABC-1234", (tk && tk.code) || ""], ["Marta", first],
       ["Sunday 14 February 2027", day({ weekday: "long", year: "numeric" })], ["Domenica 14 febbraio 2027", day({ weekday: "long", year: "numeric" })], ["Sunday 14 February", day({ weekday: "long" })], ["Domenica 14 febbraio", day({ weekday: "long" })], ["14 February 2027", day({ year: "numeric" })], ["14 febbraio 2027", day({ year: "numeric" })], ["14 February", day()], ["14 febbraio", day()], ["Valentine’s Day", ev.name || ""], ["San Valentino", ev.name || ""]];
+    if (!R[2][1]) all(".rl", root).forEach(function (x) { if (x.textContent.indexOf(R[2][0]) > -1) x.remove(); }); // no Instagram: no line for it
     var w = document.createTreeWalker(root, 4), t;
     while ((t = w.nextNode())) { var v = t.data; R.forEach(function (r) { if (r[1] && v.indexOf(r[0]) > -1) v = v.split(r[0]).join(r[1]); }); if (v !== t.data) t.data = v.replace(/, *$/, ""); }
   }
@@ -119,7 +120,7 @@
   function profile() {
     var P = $("prof"), a = me.account; if (!a) return;
     set(q("h2", P), a.name);
-    var dd = all("dl dd", $("set").previousElementSibling); [a.name, me.email, a.ig].forEach(function (v, i) { set(dd[i], v); });
+    var dd = all("dl dd", $("set").previousElementSibling); [a.name, me.email, a.ig].forEach(function (v, i) { set(dd[i], v); }); if (dd[2]) dd[2].hidden = dd[2].previousElementSibling.hidden = !a.ig;
     var S = tk && tok ? { requested: ["We are checking your request.", "Stiamo guardando la tua richiesta."], waitlist: ["You are on the waitlist.", "Sei in lista d’attesa."], approved: ["You are in. Pay to get your ticket.", "Sei dentro. Paga per avere il biglietto."], paid: ["You are going. Your ticket is here and in your email.", "Ci sei. Il biglietto è qui e nella tua email."], in: ["You are checked in.", "Ingresso registrato."] }[tk.status] || ["Not this time.", "Non questa volta."] : ["You have not signed up yet.", "Non hai ancora un posto."];
     set($("p-st"), say(S[0], S[1])); set($("p-rq"), !tk ? say("Sign up", "Iscriviti") : tk.status === "approved" ? say("Pay", "Paga") : tk.status === "paid" || tk.status === "in" ? say("Show my ticket", "Mostra il biglietto") : say("See my request", "Vedi la mia richiesta"));
     var box = q(".hp", P).parentElement, tpl = box._t || (box._t = all(".hp", box)[1].cloneNode(true)); all(".hp,.mt0", box).forEach(function (x) { x.remove(); });
@@ -154,7 +155,7 @@
   var CHECK = {
     "f-mail": function (v) { return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v) ? "" : say("Add your email, like name@email.com.", "Aggiungi la tua email, tipo nome@email.com."); },
     "f-name": function (v) { return v.length > 1 ? "" : say("Add your full name.", "Aggiungi nome e cognome."); },
-    "f-ig": function (v) { return handle(v) ? "" : say("Add your Instagram, like @yourname.", "Aggiungi il tuo Instagram, tipo @iltuonome."); },
+    "f-ig": function (v) { return !v || handle(v) ? "" : say("Check your Instagram, like @yourname. Or leave it empty.", "Controlla il tuo Instagram, tipo @iltuonome. Oppure lascialo vuoto."); },
     "f-phone": function (v) { return !v || phone(v) ? "" : say("This number is not complete. Or leave it empty.", "Il numero non è completo. Oppure lascialo vuoto."); }
   };
   function check(i) { // the error stands under its own field and goes away as soon as it is right

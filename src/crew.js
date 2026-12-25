@@ -7,7 +7,7 @@
 // No totals, budget, ticket money, other people's spendings or price estimates ever leave the server here.
 
 import { sendPush } from "./push.js";
-import { sha, cookie, withCookie, fromHere } from "./session.js";
+import { sha, cookie, withCookie, fromHere, whoKey, showIg } from "./session.js";
 
 const ITER = 100000;
 const SESSION_MS = 12 * 3600 * 1000;
@@ -60,13 +60,14 @@ async function prBoard(env, ev) {
   const rows = (await env.DB.prepare("SELECT * FROM pr WHERE event = ? ORDER BY created_at").bind(ev.tag).all()).results || [];
   if (!rows.length) return { asked: [], active: [], need: Number(ev.pr_need), off: Number(ev.pr_off), friends: 0, given: 0 };
   const guests = (await env.DB.prepare(
-    "SELECT name, ig, invited_by, status FROM guests WHERE event = ? AND invited_by IS NOT NULL AND status NOT IN ('declined','removed')"
+    "SELECT token, name, ig, email, invited_by, status FROM guests WHERE event = ? AND invited_by IS NOT NULL AND status NOT IN ('declined','removed')"
   ).bind(ev.tag).all()).results || [];
   const past = (await env.DB.prepare("SELECT DISTINCT lower(ig) AS ig FROM guests WHERE event <> ? AND status IN ('paid','in')").bind(ev.tag).all()).results || [];
-  const old = new Set(past.map((r) => r.ig));
+  const old = new Set(past.map((r) => r.ig).filter(Boolean));
+  const oldMail = new Set(((await env.DB.prepare("SELECT DISTINCT email FROM guests WHERE event <> ? AND email IS NOT NULL AND status IN ('paid','in')").bind(ev.tag).all()).results || []).map((r) => r.email));
   /* a PR needs a place of their own for this night, so we can see who still has to request one */
-  const here = (await env.DB.prepare("SELECT DISTINCT lower(ig) AS ig FROM guests WHERE event = ? AND status IN ('requested','waitlist','approved','paid','in')").bind(ev.tag).all()).results || [];
-  const placed = new Set(here.map((r) => r.ig));
+  const here = (await env.DB.prepare("SELECT token, ig FROM guests WHERE event = ? AND status IN ('requested','waitlist','approved','paid','in')").bind(ev.tag).all()).results || [];
+  const placed = new Set(await Promise.all(here.map((r) => whoKey(r.ig, r.token))));
   const need = Number(ev.pr_need), off = Number(ev.pr_off), cap = Number(ev.pr_max) || 0;
   const asked = [], active = [];
   let friends = 0, given = 0;
@@ -75,16 +76,16 @@ async function prBoard(env, ev) {
     const seen = new Set();
     const kids = [];
     for (const g of mine) {
-      const ig = String(g.ig || "").toLowerCase();
-      if (!ig || seen.has(ig)) continue;
+      const ig = await whoKey(g.ig, g.token), was = old.has(ig) || oldMail.has(g.email);
+      if (seen.has(ig)) continue;
       seen.add(ig);
       const paid = g.status === "paid" || g.status === "in";
-      kids.push({ name: clean(g.name, 40), ig, status: g.status, paid, counts: paid && !old.has(ig), old: old.has(ig) });
+      kids.push({ name: clean(g.name, 40), ig: showIg(ig), status: g.status, paid, counts: paid && !was, old: was });
     }
     const counted = kids.filter((k) => k.counts).length;
     let blocks = Math.floor(counted / need);
     if (cap > 0) blocks = Math.min(blocks, cap);
-    const base = { id: r.id, name: clean(r.name, 60), ig: r.ig, slug: r.slug, bring: clean(r.bring, 20), who: clean(r.who, 120), at: r.created_at, placed: placed.has(String(r.ig || "").toLowerCase()) };
+    const base = { id: r.id, name: clean(r.name, 60), ig: showIg(r.ig), slug: r.slug, bring: clean(r.bring, 20), who: clean(r.who, 120), at: r.created_at, placed: placed.has(String(r.ig || "").toLowerCase()) };
     if (r.status === "ok") {
       friends += counted; given += blocks * off;
       active.push({ ...base, counted, blocks, kids, toGo: need - (counted % need), url: r.slug ? `perugiaparty.com/pr/${r.slug}` : "" });
@@ -210,14 +211,15 @@ async function bilancio(env, ev) {
 // Never phone numbers, codes, links or notes. "id" is only a number in this list.
 async function guestRows(env, tag) {
   const [g, p, m] = await Promise.all([
-    env.DB.prepare("SELECT name, ig, status, price, ticket, is_returning, invited_by, created_at, approved_at, paid_at, in_at FROM guests WHERE event = ? AND status IN ('requested','waitlist','approved','paid','in') ORDER BY created_at, token").bind(tag).all(),
+    env.DB.prepare("SELECT token, name, ig, status, price, ticket, is_returning, invited_by, created_at, approved_at, paid_at, in_at FROM guests WHERE event = ? AND status IN ('requested','waitlist','approved','paid','in') ORDER BY created_at, token").bind(tag).all(),
     env.DB.prepare("SELECT ig FROM people WHERE came_before = 1").all().catch(() => ({ results: [] })),
     env.DB.prepare("SELECT ig FROM pr WHERE event = ? AND status = 'ok'").bind(tag).all().catch(() => ({ results: [] })),
   ]);
   const key = (x) => String(x || "").trim().toLowerCase().replace(/^@/, ""), old = new Set((p.results || []).map((x) => key(x.ig))), pr = new Set((m.results || []).map((x) => key(x.ig))), kids = new Map();
   const rows = g.results || [];
   for (const x of rows) { const k = key(x.invited_by); if (k) kids.set(k, [...(kids.get(k) || []), { n: x.name, st: x.status }]); }
-  return rows.map((x, i) => { const k = key(x.ig); return { id: String(i + 1), n: x.name, ig: k ? "@" + k : "", st: x.status, price: Number(x.price) || 0, crew: x.ticket === "crew", old: Number(x.is_returning) === 1 || (!!k && old.has(k)), pr: !!k && pr.has(k), at: Number({ in: x.in_at, paid: x.paid_at, approved: x.approved_at }[x.status]) || Number(x.created_at) || 0, brought: (k && kids.get(k)) || [] }; });
+  const keys = await Promise.all(rows.map((x) => whoKey(x.ig, x.token)));
+  return rows.map((x, i) => { const k = key(keys[i]); return { id: String(i + 1), n: x.name, ig: showIg("@" + k), st: x.status, price: Number(x.price) || 0, crew: x.ticket === "crew", old: Number(x.is_returning) === 1 || (!!k && old.has(k)), pr: !!k && pr.has(k), at: Number({ in: x.in_at, paid: x.paid_at, approved: x.approved_at }[x.status]) || Number(x.created_at) || 0, brought: (k && kids.get(k)) || [] }; });
 }
 // emergencies: only these words, so nobody can send anything else to every phone
 const SOS = ["Fight", "Someone is sick", "Police are here", "Guest feels unsafe", "Help at the bar", "Broken glass"], SOS_AT = ["Door", "Bar", "Inside", "Outside"];

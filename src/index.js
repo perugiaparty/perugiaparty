@@ -1,6 +1,6 @@
 import { pushTick, apiPush } from "./push.js";
 import { join } from "./list.js";
-import { newKey, sha, cookie, withCookie, fromHere } from "./session.js";
+import { newKey, sha, cookie, withCookie, fromHere, whoKey, showIg } from "./session.js";
 import { apiCrew, crewDm, crewApprovedDms, crewNewsPush } from "./crew.js";
 import { nameGender, ita } from "./names.js";
 import { apiUpdates, giveOffer, cleanUpdates, offerOff, sendNews, sendOffers, sendWaiting, updatesOn } from "./updates.js";
@@ -43,22 +43,23 @@ const prRow = (env, ev, ig) => env.DB.prepare("SELECT * FROM pr WHERE event = ? 
 /* who this PR brought, and which of them count: paid, new to PerugiaParty, not themselves */
 async function prFriends(env, ev, ig) {
   const rows = (await env.DB.prepare(
-    "SELECT name, ig, status, deadline FROM guests WHERE event = ? AND invited_by = ? AND status NOT IN ('declined','removed') ORDER BY created_at"
+    "SELECT token, name, ig, email, status, deadline FROM guests WHERE event = ? AND invited_by = ? AND status NOT IN ('declined','removed') ORDER BY created_at"
   ).bind(ev.tag, normIg(ig)).all()).results || [];
   const out = [];
   const seen = new Set();
   for (const r of rows) {
-    const f = normIg(r.ig);
-    if (!f || f === normIg(ig) || seen.has(f)) continue;
+    const f = await whoKey(r.ig, r.token);
+    if (f === normIg(ig) || seen.has(f)) continue;
     seen.add(f);
     const paid = r.status === "paid" || r.status === "in";
-    const old = await prCameBefore(env, ev, f);
-    out.push({ name: clean(r.name, 40), ig: f, status: r.status, paid, counts: paid && !old, old, g: nameGender(r.name) });
+    const old = await prCameBefore(env, ev, f, r.email);
+    out.push({ name: clean(r.name, 40), ig: showIg(f), status: r.status, paid, counts: paid && !old, old, g: nameGender(r.name) });
   }
   return out;
 }
 /* new to PerugiaParty: no paid place at any earlier party, and not flagged as a returner */
-async function prCameBefore(env, ev, ig) {
+async function prCameBefore(env, ev, ig, email) {
+  if (email && (await env.DB.prepare("SELECT 1 FROM guests WHERE email = ? AND event <> ? AND status IN ('paid','in') LIMIT 1").bind(email, ev.tag).first())) return true;
   const p = await env.DB.prepare("SELECT came_before FROM people WHERE ig = ?").bind(ig).first();
   if (p && p.came_before) return true;
   const r = await env.DB.prepare("SELECT 1 FROM guests WHERE lower(ig) = ? AND event <> ? AND status IN ('paid','in') LIMIT 1").bind(ig, ev.tag).first();
@@ -286,11 +287,11 @@ async function inviteFor(env, ev, ig) {
 // ---- bring new friends: when N friends who never came before have paid, your ticket is free ----
 const refOn = (ev) => Number(ev.ref_on) === 1 && Number(ev.ref_need) > 0;
 async function refStats(env, ev) {
-  const rows = (await env.DB.prepare("SELECT ig, invited_by FROM guests WHERE event = ? AND invited_by IS NOT NULL AND status IN ('paid','in')").bind(ev.tag).all()).results || [];
+  const rows = (await env.DB.prepare("SELECT token, ig, invited_by FROM guests WHERE event = ? AND invited_by IS NOT NULL AND status IN ('paid','in')").bind(ev.tag).all()).results || [];
   const seen = new Set(), per = {};
   for (const r of rows) {
-    const f = normIg(r.ig);
-    if (!f || seen.has(f) || f === r.invited_by) continue;
+    const f = await whoKey(r.ig, r.token);
+    if (seen.has(f) || f === r.invited_by) continue;
     seen.add(f);
     if (await isReturner(env, f, ev.tag)) continue; // only friends who never came before count
     per[r.invited_by] = (per[r.invited_by] || 0) + 1;
@@ -323,11 +324,11 @@ function parseProgram(text) {
 // party photos: only for people who signed up (confirmed on Instagram) for that party; the album link never sits in the page
 async function apiPhotos(req, env) {
   let body; try { body = await req.json(); } catch { return json({ error: "Bad request" }, 400); }
-  let ig = "";
+  let ig = "", one = ""; // "one": this sign-up has no Instagram, so only the photos of that event
   const t = String(body.t || "");
   if (TOKEN_RE.test(t)) {
-    const g = await env.DB.prepare("SELECT ig FROM guests WHERE token = ?").bind(t).first();
-    ig = g ? normIg(g.ig) : "";
+    const g = await env.DB.prepare("SELECT token, ig FROM guests WHERE token = ?").bind(t).first();
+    ig = g ? normIg(g.ig) : ""; if (g && !ig) one = g.token;
   } else if (body.ig) {
     // the Instagram they signed up with
     ig = normIg(clean(body.ig, 40));
@@ -338,16 +339,16 @@ async function apiPhotos(req, env) {
     const name = clean(body.name, 60).replace(/\s+/g, " ").trim();
     if (name.split(" ").length < 2) { await sleep(500); return json({ error: "Add your Instagram, or your first and last name." }, 400); }
     const g = await env.DB.prepare(
-      "SELECT ig FROM guests WHERE lower(trim(name)) = ? AND status IN ('paid','in','approved') ORDER BY created_at DESC LIMIT 1"
+      "SELECT token, ig FROM guests WHERE lower(trim(name)) = ? AND status IN ('paid','in','approved') ORDER BY created_at DESC LIMIT 1"
     ).bind(name.toLowerCase()).first();
     if (!g) { await sleep(800); return json({ error: "We can't find that name on a guest list. Write it the way you wrote it when you asked for your place." }, 404); }
-    ig = normIg(g.ig);
+    ig = normIg(g.ig); if (!ig) one = g.token;
   }
-  if (!ig) return json({ error: "We couldn't find you." }, 404);
+  if (!ig && !one) return json({ error: "We couldn't find you." }, 404);
   const blocked = await env.DB.prepare("SELECT 1 FROM people WHERE lower(ig) = ? AND blocked = 1").bind(ig).first();
   const rows = blocked ? [] : ((await env.DB.prepare(
-    "SELECT h.name, h.site_title, h.photos_url, h.photos_until, h.closed_at FROM history h WHERE h.photos_url IS NOT NULL AND h.tag IN (SELECT event FROM guests WHERE lower(ig) = ? AND (verified = 1 OR status IN ('paid','in'))) ORDER BY h.closed_at DESC"
-  ).bind(ig).all()).results || []);
+    "SELECT h.name, h.site_title, h.photos_url, h.photos_until, h.closed_at FROM history h WHERE h.photos_url IS NOT NULL AND h.tag IN (SELECT event FROM guests WHERE ((?1 <> '' AND lower(ig) = ?1) OR token = ?2) AND (verified = 1 OR status IN ('paid','in'))) ORDER BY h.closed_at DESC"
+  ).bind(ig, one).all()).results || []);
   if (!rows.length) return json({ error: "No photos for you yet. Photos are only for people who signed up for that event." }, 403);
   // albums are online for a limited time (photos_until), then the link is gone
   const live = rows.filter((r) => !Number(r.photos_until) || Number(r.photos_until) > Date.now());
@@ -705,7 +706,7 @@ async function prAsk(req, env) {
   // from the ticket we already know who they are
   if (body.token && TOKEN_RE.test(String(body.token))) {
     const g = await env.DB.prepare("SELECT token, name, ig FROM guests WHERE token = ?").bind(String(body.token)).first();
-    if (g) { ig = normIg(g.ig); name = clean(g.name, 60); token = g.token; }
+    if (g) { ig = await whoKey(g.ig, g.token); name = clean(g.name, 60); token = g.token; }
   }
   // only with your own ticket link: an Instagram name is public, so it must never open a ticket or apply for someone else
   if (!token || !ig || !name) return json({ need_place: true, error: say("Sign up first, then you can be a marketeer.", lang) }, 409);
@@ -745,7 +746,7 @@ async function apiTicket(url, env) {
   const sameEvent = ev.tag === g.event;
   if (!g.vcode) { g.vcode = newVcode(g.event); await env.DB.prepare("UPDATE guests SET vcode = ? WHERE token = ? AND vcode IS NULL").bind(g.vcode, g.token).run(); }
   // an accepted PR keeps the price they were given: nothing steps up for them
-  const prHere = sameEvent ? await prStateFor(env, ev, g.ig) : null;
+  const prHere = sameEvent ? await prStateFor(env, ev, await whoKey(g.ig, g.token)) : null;
   const prOk = !!(prHere && prHere.state === "ok");
   const out = { lang: g.lang === "it" ? "it" : "en", status: g.status, name: g.name, event: sameEvent ? ev.name : g.event, ig: g.ig, vcode: g.vcode, link: shortUrl(await shortFor(env, g), g.token), verified: Number(g.verified) === 1, mismatch: !!g.ig_mismatch, ig_auto: !!(ev.ig_token && ev.ig_app_secret) };
   if (g.status === "approved") {
@@ -781,7 +782,7 @@ async function apiTicket(url, env) {
   }
   // the PR programme: their own link, who they brought, and what it has earned them
   if (sameEvent && prOn(ev)) {
-    const st = await prStateFor(env, ev, g.ig);
+    const st = await prStateFor(env, ev, await whoKey(g.ig, g.token));
     if (st) out.pr = st.state === "ok" ? { ...st, back: prBack(st), friends: st.friends.map(({ ig, ...f }) => f) } : st;
     out.pr_rules = { need: Number(ev.pr_need), off: Number(ev.pr_off) };
   }
@@ -1156,7 +1157,7 @@ async function igStatusDms(env) {
   for (const g of rows) {
     const first = String(g.name || "").split(" ")[0];
     const pay = await payableNow(env, ev, g);
-    const prSt = await prStateFor(env, ev, g.ig);
+    const prSt = await prStateFor(env, ev, await whoKey(g.ig, g.token));
     const free = g.status === "paid" && Number(g.price) === 0 && g.ig_sent !== "paid";
     const text = (isIt(g) ? {
       approved: isPartyDay(ev) ? `Sei dentro, ${first}! ${payNowText(ev, g, pay)}`
@@ -1202,7 +1203,7 @@ async function igReminders(env) {
     const ms = Number(g.deadline) - Date.now();
     const mins = Math.max(1, Math.floor(ms / 6e4)), left = mins >= 60 ? `${Math.floor(mins / 60)}h` : `${mins} min`;
     // an accepted PR also hears what they get back. They pay their own ticket first
-    const st = await prStateFor(env, ev, g.ig);
+    const st = await prStateFor(env, ev, await whoKey(g.ig, g.token));
     if (st && st.state === "ok" && st.counted < st.need) {
       const url = `perugiaparty.com/pr/${st.slug}`;
       const prText = isIt(g)
