@@ -3,8 +3,22 @@
   "use strict";
   var D = document, $ = function (i) { return D.getElementById(i); }, L = D.body.dataset.l;
   function calm() { return matchMedia("(prefers-reduced-motion:reduce)").matches; }
+  // the email field in the red block
+  var nlF = D.querySelector(".nl"), nlI = $("nl-e"), nlS = $("nl-s"), nlIt = L === "it";
+  var nlW = { email: ["Enter a valid email address.", "Inserisci un’email valida."], slow: ["Too many tries. Try again later.", "Troppi tentativi. Riprova più tardi."], busy: ["One moment…", "Un momento…"], err: ["That didn’t work. Try again in a minute.", "Non ha funzionato. Riprova tra un minuto."] };
+  function say(k) { nlS.textContent = (nlW[k] || nlW.err)[nlIt ? 1 : 0]; }
+  function mail() { (innerWidth < 800 ? nlF : D.querySelector(".edition-info")).scrollIntoView({ block: "center", behavior: calm() ? "auto" : "smooth" }); nlI.focus({ preventScroll: true }); }
+  nlF.addEventListener("submit", function (e) {
+    e.preventDefault(); var b = nlF.querySelector("button"), v = nlI.value.trim(), ok = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v); nlI.setAttribute("aria-invalid", String(!ok));
+    if (!ok) { say("email"); nlI.focus(); return; } if (b.disabled) return; b.disabled = true; say("busy");
+    fetch("/api/updates/join", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email: v, lang: nlIt ? "it" : "en" }) }).then(function (r) { return r.json(); }).catch(function () { return {}; }).then(function (r) {
+      b.disabled = false; if (!r.ok) { say(r.error); nlI.focus(); return; }
+      var t = D.createElement("b"); t.textContent = nlIt ? "Sei in lista" : "You’re on the list"; nlS.textContent = ""; nlS.append(t, nlIt ? "Ti scriviamo tema e data." : "We email you the theme and date."); nlF.classList.add("ok"); nlS.tabIndex = -1; nlS.focus({ preventScroll: true });
+    });
+  });
+  D.querySelectorAll("[data-notify]").forEach(function (a) { a.addEventListener("click", function (e) { e.preventDefault(); mail(); }); });
   function go(to) {
-    if (to === "mail") to = "#next-edition"; var e = D.querySelector(to), q = to.indexOf("details") > -1; if (!e) return;
+    if (to === "mail") return mail(); var e = D.querySelector(to), q = to.indexOf("details") > -1; if (!e) return;
     if (q) { e.open = true; e.querySelector("summary").focus({ preventScroll: true }); }
     e.scrollIntoView({ block: q ? "center" : "start", behavior: calm() ? "auto" : "smooth" });
   }

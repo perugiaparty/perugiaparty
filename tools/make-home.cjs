@@ -2,21 +2,20 @@
 // No example event, no example people, no panels. node tools/make-home.cjs [path to pp-mockups]
 const fs = require("fs"), path = require("path"), crypto = require("crypto"), { execFileSync } = require("child_process");
 const M = path.resolve(process.argv[2] || path.join(__dirname, "../../pp-mockups")), OUT = path.join(__dirname, "../public/home"), TMP = path.resolve(process.argv[3] || require("os").tmpdir());
-const EDGE = "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe", IG = "https://www.instagram.com/perugiaparty/";
+const EDGE = "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe";
 const src = fs.readFileSync(M + "/share/index.html", "utf8");
-const inPage = (IG) => {
+const inPage = () => {
   const W = document.querySelector("iframe").contentWindow, D = W.document, all = {};
-  const T = { en: { f: "Follow us", a: "Follow @perugiaparty", n: "We announce the theme and date on Instagram.", x: "Italiano" }, it: { f: "Seguici", a: "Segui @perugiaparty", n: "Annunciamo tema e data su Instagram.", x: "English" } }; T.er = T.en;
+  const T = { en: { x: "Italiano" }, it: { x: "English" } }; T.er = T.en;
   W.ppHome("none");
   for (const l of ["en", "it", "er"]) {
     W.ppLang(l); const t = T[l], b = D.createElement("div"); let el = D.body.firstElementChild;
     for (; el && el.tagName !== "DIALOG"; el = el.nextElementSibling) if (!/SCRIPT|STYLE/.test(el.tagName)) b.append(el.cloneNode(true));
     const $ = (s) => [...b.querySelectorAll(s)], out = (s) => $(s).forEach((x) => x.remove());
     out(".open,.av,.soonc,.mk,.fx-sw,[data-prof],.event-status"); out(l === "er" ? ".ner" : ".er");
-    const link = (x, words) => { const a = D.createElement("a"); a.className = x.className; a.setAttribute("data-notify", ""); a.href = IG; a.target = "_blank"; a.rel = "noopener"; a.textContent = words; x.replaceWith(a); };
-    $("button[data-notify]").forEach((x) => link(x, x.closest(".top") ? t.f : t.a));
-    $(".nl1").forEach((x) => (x.textContent = t.n));
-    $("form.nl").forEach((x) => { x.className = "btn lt none cta nx"; link(x, t.a); });
+    // every "Sign up" goes to the one email field in the red block
+    $("button[data-notify]").forEach((x) => { const a = D.createElement("a"); a.className = x.className; a.setAttribute("data-notify", ""); a.href = "#next-edition"; a.textContent = x.textContent; x.replaceWith(a); });
+    $("form.nl").forEach((x) => { x.className = "nl"; x.querySelector("input").name = "email"; x.querySelector("input").required = true; x.querySelector("[role=status]").textContent = ""; });
     $("[data-page]").forEach((x) => { x.setAttribute("href", { privacy: "/privacy", terms: l === "it" ? "/termini" : "/terms", rules: l === "it" ? "/termini" : "/terms" }[x.dataset.page]); x.removeAttribute("data-page"); });
     $(".foot").forEach((f) => { const add = (h, w, g) => { const a = D.createElement("a"); a.href = h; a.textContent = w; if (g) a.hreflang = g; f.append(a); }; add(l === "it" ? "/" : "/italian", t.x, l === "it" ? "en" : "it"); if (l !== "er") add("/erasmus", "Erasmus"); });
     $("[role=link]").forEach((x) => { x.removeAttribute("role"); x.removeAttribute("tabindex"); });
@@ -25,7 +24,7 @@ const inPage = (IG) => {
   document.title = "done"; const p = document.createElement("pre"); p.id = "out"; p.textContent = btoa(unescape(encodeURIComponent(JSON.stringify(all)))); document.body.replaceChildren(p);
 };
 const f = path.join(TMP, "make-home.html"), j = (x) => JSON.stringify(x).replace(/<\//g, "<\\/");
-fs.writeFileSync(f, `<!doctype html><meta charset=utf-8><body><iframe style="width:1440px;height:900px"></iframe><script>const f=document.querySelector("iframe");f.onload=()=>setTimeout(()=>(${inPage})(${j(IG)}),300);f.srcdoc=${j(src)}</script>`);
+fs.writeFileSync(f, `<!doctype html><meta charset=utf-8><body><iframe style="width:1440px;height:900px"></iframe><script>const f=document.querySelector("iframe");f.onload=()=>setTimeout(()=>(${inPage})(),300);f.srcdoc=${j(src)}</script>`);
 const dom = execFileSync(EDGE, ["--headless=new", "--disable-gpu", "--no-first-run", "--user-data-dir=" + path.join(TMP, "make-home-edge"), "--virtual-time-budget=9000", "--dump-dom", "file:///" + f.replace(/\\/g, "/")], { maxBuffer: 1e8, timeout: 60000 }).toString();
 fs.unlinkSync(f);
 const got = /<pre id="out">([^<]+)</.exec(dom); if (!got) throw Error("no pages: " + dom.slice(-300));
@@ -41,7 +40,7 @@ const strip = (s) => { let r = "", i = 0; while (i < s.length) { const o = s.ind
   const sel = s.slice(i, o), body = s.slice(o + 1, e - 1); if (/^\s*@(media|supports)/.test(sel)) { const x = strip(body); if (x.trim()) r += sel + "{" + x + "}"; }
   else if (/^\s*@/.test(sel)) r += sel + "{" + body + "}"; else { let dep = 0, part = "", parts = []; for (const c of sel) { if (c === "(") dep++; if (c === ")") dep--; if (c === "," && !dep) { parts.push(part); part = ""; } else part += c; } parts.push(part);
     const keep = parts.filter((p) => !/#(pan|scn|menu|req|view|prof|doc|notify|undo)\b|\.mk\b/.test(p)); if (keep.length) r += keep.join(",") + "{" + body + "}"; } i = e; } return r; };
-css = files(strip(css)) + "\nbody .edition-info p.nl1.nl1{white-space:normal;max-width:none}body .edition-info a.btn.nx.nx.nx{display:inline-flex;align-items:center;justify-content:center;width:auto;min-height:max(calc(64*var(--px,1px)),52px);margin-top:calc(24*var(--px,1px));padding:0 calc(36*var(--px,1px));border-radius:calc(4*var(--px,1px));background:#fff;color:#111;font:400 max(calc(26*var(--px,1px)),18px)/1 var(--d);letter-spacing:.02em;text-transform:uppercase}@media(hover:hover){body .edition-info a.btn.nx.nx.nx:hover{background:#111;color:#fff}}@media(max-width:799px){body .edition-info a.btn.nx.nx.nx{width:100%}}";
+css = files(strip(css)) + "\nbody .next-edition .nl.ok p:focus{outline:0}";
 fs.writeFileSync(OUT + "/home.css", css);
 // the map comes from the same source as the design
 const ex = fs.readFileSync(M + "/src/extra.js", "utf8"), a = ex.indexOf("var M=$('mapb')"), z = ex.indexOf("})();", a); if (a < 0 || z < 0) throw Error("map");
@@ -54,7 +53,7 @@ for (const [l, body] of Object.entries(pages)) {
   // until the email accounts are on, the ticket page works as it always did
   const was = l === "it" ? /<p>Il biglietto è nella tua email[^]*?<\/p>/ : /<p>Your ticket is in your email[^]*?<\/p>/, now = l === "it" ? '<p>Vai al <a href="/biglietto">login biglietti</a>. I biglietti sono personali: niente trasferimenti né rimborsi. Se annulliamo noi, ti contattiamo direttamente.</p>' : '<p>Go to <a href="/ticket">Ticket login</a>. Tickets are personal and can’t be transferred or refunded. If we cancel, we contact you directly.</p>';
   if (!was.test(b) && /data-show|href="#"/.test(b)) throw Error(l + " ticket answer: " + (/.{0,40}(Lost my|Ho perso|Perso)[^]{0,400}/.exec(b) || [""])[0]); b = b.replace(was, now);
-  const txt = JSON.stringify(now.replace(/<[^>]+>/g, "")).slice(1, -1), ld = l === "it" ? /Il biglietto è nella tua email[^"]*/ : /Your ticket is in your email[^"]*/; head = head.replace(ld, () => txt).replace(/ (Sign up|Iscriviti), 18\+/g, " 18+");
+  const txt = JSON.stringify(now.replace(/<[^>]+>/g, "")).slice(1, -1), ld = l === "it" ? /Il biglietto è nella tua email[^"]*/ : /Your ticket is in your email[^"]*/; head = head.replace(ld, () => txt);
   fs.writeFileSync(OUT + "/" + l + ".html", `<!doctype html>
 <html lang="${l === "it" ? "it" : "en"}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#090909">
 ${head.trim()}

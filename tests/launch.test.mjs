@@ -23,6 +23,18 @@ test("no event: the new homepage in every language, also while the old splash sw
     assert.ok(!/noindex|mockup|Marta|Valentin|data-req|"#"/i.test(r.t.replace(/href="#"(?= data-x)/g, "")), p + " " + (/.{40}(noindex|mockup|Marta|Valentin|data-req|"#").{40}/i.exec(r.t) || [])[0]);
   }
 });
+test("email field: saved once, only from our own page, never a wrong address or a flood", async () => {
+  const post = async (b, h = {}) => { const r = await mf.dispatchFetch("https://perugiaparty.com/api/updates/join", { method: "POST", headers: { "content-type": "application/json", origin: "https://perugiaparty.com", "cf-connecting-ip": "10.2.0.1", ...h }, body: typeof b === "string" ? b : JSON.stringify(b) }); return { status: r.status, d: await r.json() }; };
+  assert.deepEqual(await post({ email: "a@example.test" }), { status: 503, d: { error: "unavailable" } }); // without the table: an honest error
+  await DB.prepare(fs.readFileSync(path.join(HERE, "../migrations/0000_updates_list.sql"), "utf8").replace(/--.*$/gm, "").trim().replace(/;$/, "")).run();
+  assert.deepEqual(await post({ email: " Anna@Example.test ", lang: "it" }), { status: 200, d: { ok: true } }); assert.equal((await post({ email: "anna@example.test", lang: "en" })).status, 200);
+  const { results } = await DB.prepare("SELECT * FROM updates_list").all(); assert.equal(results.length, 1); assert.equal(results[0].email, "anna@example.test"); assert.equal(results[0].lang, "en"); assert.equal(results[0].confirmed_at, null); assert.match(results[0].key_hash, /^wait:/);
+  for (const b of [{ email: "nope" }, { email: ["a@example.test"] }, { email: "a@example.test\nbcc:x@example.test" }, {}, null, "x", "[]"]) assert.equal((await post(b, { "cf-connecting-ip": "10.2.0.2" })).status, 400);
+  assert.equal((await post({ email: "b@example.test" }, { origin: "https://evil.test" })).status, 403); assert.equal((await post("{}", { "content-type": "text/plain" })).status, 415); assert.equal((await get("/api/updates/join")).status, 404); assert.equal((await post("x".repeat(3000), { "cf-connecting-ip": "10.2.0.3" })).status, 413);
+  let last; for (let i = 0; i < 21; i++) last = await post({ email: "c@example.test" }, { "cf-connecting-ip": "10.2.0.4" }); assert.equal(last.status, 429);
+  assert.equal((await DB.prepare("SELECT COUNT(*) n FROM updates_list").first()).n, 2);
+  for (const p of ["/", "/italian", "/erasmus"]) { const { t } = await get(p); assert.equal(t.match(/<form class="nl"/g).length, 1); assert.ok(!/Follow @|Segui @/.test(t)); }
+});
 test("every picture, style and link of the new homepage exists", async () => {
   for (const p of ["/", "/italian", "/erasmus"]) { const { t } = await get(p), css = fs.readFileSync(PUB + "/home/home.css", "utf8");
     for (const [, u] of [...t.matchAll(/(?:src|href)="(\/[^"#?]*)/g), ...css.matchAll(/url\(["']?(\/[^"')?]+)/g)]) assert.ok([200, 301].includes((await get(u)).status), u); }

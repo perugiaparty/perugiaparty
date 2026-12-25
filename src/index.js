@@ -1,4 +1,5 @@
 import { pushTick, apiPush } from "./push.js";
+import { join } from "./list.js";
 import { apiCrew, crewDm, crewApprovedDms, crewNewsPush } from "./crew.js";
 import { nameGender, ita } from "./names.js";
 import { oldSite } from "./old.js";
@@ -107,7 +108,7 @@ function priceRange(ev) {
 }
 
 // ---- rate limits: stop bots and code-guessing (counts per IP, stored as a hash, never the IP itself) ----
-const LIMITS = { short: [30, 600], request: [6, 600], rerequest: [6, 600], login: [8, 600], invite: [40, 600], door: [20, 600], doorteam: [300, 600], crew: [10, 600], crewsign: [5, 3600], tip: [60, 600], nudge: [30, 60], badhook: [5, 600] };
+const LIMITS = { short: [30, 600], request: [6, 600], rerequest: [6, 600], login: [8, 600], invite: [40, 600], door: [20, 600], doorteam: [300, 600], crew: [10, 600], crewsign: [5, 3600], tip: [60, 600], nudge: [30, 60], badhook: [5, 600], updates: [20, 600] };
 async function hitKey(req, name) {
   const ip = req.headers.get("CF-Connecting-IP") || "local";
   const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("pp-rl|" + ip));
@@ -1297,6 +1298,7 @@ async function route(req, env) {
     if (url.pathname === "/manifest.webmanifest") return manifest(url);
     if (url.pathname.startsWith("/api/")) {
       try {
+        if (url.pathname === "/api/updates/join") return await join(req, env, tooMany);
         if (url.pathname === "/api/event" && req.method === "GET") return await apiEvent(env);
         if (req.method === "POST" && url.pathname === "/api/request" && (await tooMany(req, env, "request"))) return slowDown();
         if (req.method === "POST" && url.pathname === "/api/rerequest" && (await tooMany(req, env, "rerequest"))) return slowDown();
