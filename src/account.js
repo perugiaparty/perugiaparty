@@ -4,7 +4,7 @@
 // Off unless ACCOUNTS = "on". Nothing here may log an email address or a key.
 import { sendMail, mailReady } from "./mail.js";
 import { crewHash, same } from "./crew.js";
-import { giveOfferTo } from "./updates.js";
+import { giveOfferTo, addCustomer } from "./updates.js";
 import { T, PIC, DARK, sha, mac, over, human, out, no, normEmail, openEvent, poster, page, img, row, head, line, under, act, btn, big, when, esc, PAD, KEY } from "./updates.js";
 
 const MIN = 60e3, DAY = 864e5, STAY = 180 * DAY, LINK = 30 * MIN;
@@ -48,6 +48,7 @@ export async function statusMails(env, { getEvent, payableNow }) {
       if (x.message === "gmail send 400") continue;
       await env.DB.prepare(`UPDATE guests SET ${col} = NULL WHERE token = ?`).bind(g.token).run(); break;
     }
+    if (g.status === "paid" && g.ticket !== "crew") await addCustomer(env, g.email, lang).catch((x) => console.error("list:", x.message)); // outside the try: a mistake here can never send the ticket again
   }
   return sent;
 }

@@ -87,7 +87,7 @@ test("the test site only mails the test address", async () => { assert.equal((aw
 test("the night clean-up forgets old unconfirmed and stopped people only", async () => {
   const old = Date.now() - 31 * 864e5, ins = (e, c, ok, st) => s.DB.prepare("INSERT INTO updates_list (email, key_hash, created_at, confirmed_at, stopped_at) VALUES (?1, ?1, ?2, ?3, ?4)").bind(e, c, ok, st).run();
   await ins("old", old, null, null); await ins("new", Date.now(), null, null); await ins("yes", old, old, null); await ins("gone", old, old, old); await ins("juststopped", old, old, Date.now());
-  const w = await s.mf.getWorker(); await w.scheduled({ cron: "17 4 * * *" }); for (let i = 0; i < 40 && (await rows()).length > 3; i++) await new Promise((k) => setTimeout(k, 50)); assert.deepEqual((await rows("SELECT email FROM updates_list ORDER BY email")).map((x) => x.email), ["juststopped", "new", "yes"]);
+  const w = await s.mf.getWorker(); await w.scheduled({ cron: "17 4 * * *" }); for (let i = 0; i < 40 && (await rows()).length > 4; i++) await new Promise((k) => setTimeout(k, 50)); assert.deepEqual((await rows("SELECT email FROM updates_list ORDER BY email")).map((x) => x.email), ["gone:gone", "juststopped", "new", "yes"]);
 });
 test("the page behind the links", async () => { const r = await s.mf.dispatchFetch(O + "/updates"); assert.equal(r.status, 200); assert.match(await r.text(), /noindex/); });
 test("the site on this computer only lets mail to the PerugiaParty Gmail through", async () => {

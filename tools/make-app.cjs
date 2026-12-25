@@ -21,7 +21,7 @@ const strip = (s) => { let r = "", i = 0; while (i < s.length) { const o = s.ind
     const keep = parts.filter((p) => !/#(pan|scn|menu)\b|\.mk\b/.test(p)); if (keep.length) r += keep.join(",") + "{" + body + "}"; } i = e; } return r; };
 const files = (s) => s.replace(/data:(image|font|application)\/([a-z0-9+.-]+);base64,([A-Za-z0-9+/=]+)/g, (a, k, t, b) => { const buf = Buffer.from(b, "base64"), n = crypto.createHash("sha256").update(buf).digest("hex").slice(0, 12) + "." + ({ jpeg: "jpg", "svg+xml": "svg", "font-woff2": "woff2" }[t] || t); if (!fs.existsSync(OUT + "/" + n)) fs.writeFileSync(OUT + "/" + n, buf); return "/home/" + n + "?v=2"; });
 css = files(strip(css.replace(/\/\*[^]*?\*\//g, ""))); fs.writeFileSync(OUT + "/app.css", css); const v = crypto.createHash("sha256").update(css).digest("hex").slice(0, 8);
-const body = files(h.slice(h.indexOf("<body"), h.lastIndexOf("</body>")));
+const X = require("./app-texts.cjs"), body = X.body(files(h.slice(h.indexOf("<body"), h.lastIndexOf("</body>"))));
 if (/ppPanel=|ppScan=|>Mockup:|This is a mockup|id="scn"|id="menu"/.test(body)) throw Error("mockup left: " + /.{60}(ppPanel=|ppScan=|>Mockup:|This is a mockup|id="scn"|id="menu").{40}/.exec(body)[0]);
 for (const l of ["en", "it", "er"]) {
   const head = fs.readFileSync(M + "/seo/head-" + { en: "en", it: "it", er: "erasmus" }[l] + ".html", "utf8").trim();
@@ -29,7 +29,7 @@ for (const l of ["en", "it", "er"]) {
 <html lang="${l === "it" ? "it" : "en"}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#090909">
 ${head}
 <link rel="icon" type="image/png" sizes="48x48" href="/favicon-v2.png"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="stylesheet" href="/home/app.css?v=${v}">
-<script src="/updates.js"></script><script src="/vendor/qrcode.js"></script><script src="/live.js" defer></script></head>
+${X.scripts()}${X.cover}</head>
 ${body}<script>ppLang(${JSON.stringify(l)})</script></body></html>
 `);
 }

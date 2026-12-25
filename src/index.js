@@ -1019,8 +1019,15 @@ async function homepage(req, env) {
   }
   // email accounts are on: the full homepage of the mockup, with sign-up, payment, ticket and profile
   if (accountsOn(env)) {
+    const now = apiEvent(env); now.catch(() => {});
     const page = await env.ASSETS.fetch(new Request(new URL("/home/app-" + ({ "/italian": "it", "/erasmus": "er" }[u.pathname] || "en"), u), { method: req.method }));
-    if (page.ok) { const h = new Headers(page.headers); h.set("cache-control", "no-cache"); return new Response(page.body, { status: 200, headers: h }); }
+    if (page.ok) { // the event goes along in the page, so the page does not have to ask for it
+      const h = new Headers(page.headers); h.set("cache-control", "no-cache"); let e = ""; try { e = JSON.stringify(await (await now).json()).replace(/</g, "\\u003c").replace(/\u2028|\u2029/g, ""); } catch (x) {}
+      if (!e) return new Response(page.body, { status: 200, headers: h });
+      const tag = 'W/"' + (await sha256hex((h.get("etag") || "") + e)).slice(0, 32) + '"'; for (const k of ["last-modified", "content-length"]) h.delete(k); h.set("etag", tag);
+      if (h.get("etag") && req.headers.get("if-none-match") === tag) { await page.body?.cancel(); return new Response(null, { status: 304, headers: h }); }
+      return new HTMLRewriter().on("meta[charset]", { element(el) { el.after("<script>window.ppEv=" + e + "</script>", { html: true }); } }).transform(new Response(page.body, { status: 200, headers: h }));
+    }
   }
   const page = await env.ASSETS.fetch(new Request(new URL({ "/italian": "/home/it", "/erasmus": "/home/er" }[u.pathname] || "/home/en", u), { method: req.method }));
   if (!page.ok) return page;
@@ -1359,6 +1366,9 @@ async function route(req, env) {
 
     const own = /^\/home\/(?:app-)?(en|it|er)(\.html)?$/.exec(url.pathname);
     if (own) return Response.redirect(url.origin + { en: "/", it: "/italian", er: "/erasmus" }[own[1]], 301);
+    if ((url.pathname === "/live.js" || url.pathname === "/updates.js") && url.searchParams.has("v")) { // the number changes with the file
+      const r = await env.ASSETS.fetch(req), h = new Headers(r.headers); h.set("cache-control", r.ok || r.status === 304 ? "public, max-age=31536000, immutable" : "no-store"); return new Response(r.body, { status: r.status, headers: h });
+    }
     // files of the new homepage: remembered for a year, but never a "not found" (during a rollout a file can be missing for a moment)
     if (url.pathname.startsWith("/home/")) {
       const r = await env.ASSETS.fetch(req), h = new Headers(r.headers); h.set("cache-control", r.ok || r.status === 304 ? "public, max-age=31536000, immutable" : "no-store");

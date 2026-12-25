@@ -29,6 +29,7 @@ test("new person: email, form, approve, pay, ticket, door", async () => {
   await s.doIt.paid(r.token); t = await ticket(b, r.token); assert.equal(t.status, "paid"); assert.ok(t.qr.endsWith(t.code));
   mail = s.google.mails.at(-1); assert.match(mail.subject, /You’re going/); assert.ok(mail.text.includes(t.code));
   const n = s.google.mails.length; await s.tick(); assert.equal(s.google.mails.length, n); // never twice
+  assert.equal((await s.DB.prepare("SELECT confirmed_at FROM updates_list WHERE email = 'anna@example.test'").first()) !== null, true); // a paid ticket: also hears about the next event
   assert.equal((await b.call("/api/door/login", { password: "wrong" })).http, 401);
   const crewPhone = browser(); assert.equal((await crewPhone.call("/api/door/checkin", { password: DOOR, code: t.code })).http, 401); assert.equal((await crewPhone.call("/api/door/login", { password: DOOR })).http, 200);
   const d = await crewPhone.call("/api/door/checkin", { code: t.code }); assert.equal(d.fresh, true);
@@ -234,4 +235,19 @@ test("nobody can join the crew by themselves, and the ticket code is bold in the
   await fresh(); const b = browser(), n = () => s.DB.prepare("SELECT COUNT(*) n FROM crew").first("n").catch(() => 0), was = await n(); const r = await b.call("/api/crew/signup", { name: "Sneaky One", ig: "@sneaky", user: "sneaky", password: "long password 1" }); assert.notEqual(r.ok, true); assert.equal(await n(), was);
   assert.ok(!/Join the crew|signup/.test(await (await s.mf.dispatchFetch(O + "/crew")).text()));
   const { ticketMail } = await import("../src/account.js"); assert.match(ticketMail("https://x.test", { token: "t", code: "PP-AB-12" }, "en", { name: "N", date: "1", doors: "2" }, "").html, /<strong[^>]*>PP-AB-12<\/strong>/);
+});
+test("the event is already in the page, safely, and an unchanged page is not sent twice", async () => {
+  await s.DB.prepare("UPDATE event SET name = '</script><script>alert(1)</script>'").run(); const r = await s.mf.dispatchFetch(O + "/"), h = await r.text(), m = /<script>window\.ppEv=(.*?)<\/script>/.exec(h);
+  assert.equal(JSON.parse(m[1]).name, "</script><script>alert(1)</script>"); assert.ok(!h.includes("<script>alert(1)")); const tag = r.headers.get("etag"); assert.match(tag, /^W\/"[0-9a-f]{32}"$/);
+  assert.equal((await s.mf.dispatchFetch(O + "/", { headers: { "if-none-match": tag } })).status, 304); await s.DB.prepare("UPDATE event SET name = 'Other'").run(); assert.equal((await s.mf.dispatchFetch(O + "/", { headers: { "if-none-match": tag } })).status, 200);
+  for (const p of ["/italian", "/erasmus"]) assert.match(await (await s.mf.dispatchFetch(O + p)).text(), /window\.ppEv=\{/);
+  const { createRequire } = await import("node:module"), X = createRequire(import.meta.url)("../tools/app-texts.cjs"); for (const f of ["live.js", "updates.js"]) { assert.ok(h.includes(`/${f}?v=${X.version(f)}"`), "run tools/make-app.cjs again: " + f); assert.match((await s.mf.dispatchFetch(O + `/${f}?v=1`)).headers.get("cache-control"), /immutable/); assert.doesNotMatch((await s.mf.dispatchFetch(O + "/" + f)).headers.get("cache-control") || "", /immutable/); }
+  for (const k of ["terms", "termini", "privacy"]) assert.ok(h.includes(JSON.stringify(X.legal(k)).slice(1, -1).replace(/<\//g, "<\\/")), "pop-up is not the real page: " + k);
+});
+test("who has a paid ticket hears about the next event, who stopped never does again, crew and unpaid neither", async () => {
+  const U = await import("../src/updates.js"), env = { UPDATES_MAIL: "on", AUTH_SECRET: "k".repeat(40), DB: s.DB }, all = () => s.DB.prepare("SELECT * FROM updates_list WHERE lang = 'it' ORDER BY created_at").all().then((r) => r.results);
+  await U.addCustomer(env, "paid@example.test", "it"); await U.addCustomer(env, "paid@example.test", "it"); let l = await all(); assert.equal(l.length, 1); assert.ok(l[0].confirmed_at); await U.addCustomer({ ...env, UPDATES_MAIL: undefined }, "off@example.test", "it"); assert.equal((await all()).length, 1);
+  await s.DB.prepare("UPDATE updates_list SET stopped_at = 5 WHERE email = 'paid@example.test'").run(); await U.addCustomer(env, "paid@example.test", "it"); assert.equal((await all())[0].stopped_at, 5);
+  await U.cleanUpdates(env); l = await all(); assert.equal(l.length, 1); assert.match(l[0].email, /^gone:/); await U.cleanUpdates(env); await U.addCustomer(env, "paid@example.test", "it"); l = await all(); assert.equal(l.length, 1); assert.match(l[0].email, /^gone:/); assert.ok(l[0].stopped_at);
+  await s.DB.prepare("DELETE FROM updates_list").run();
 });

@@ -12,7 +12,7 @@
   var day = function (o) { var d = new Date(ev.starts_at); return isNaN(d) ? ev.date_label || "" : d.toLocaleDateString(loc(), Object.assign({ timeZone: "Europe/Rome", day: "numeric", month: "long" }, o)).replace(",", ""); };
   var cap = function (t) { return t.charAt(0).toUpperCase() + t.slice(1); };
   var stamp = function (t) { return new Date(Number(t)).toLocaleString(loc(), { timeZone: "Europe/Rome", weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }).replace(/^./, function (c) { return c.toUpperCase(); }); };
-  var css = document.createElement("style"); css.textContent = ".alt.mu,.mk,[data-menu]{display:none!important}"; document.head.append(css);
+  var css = document.createElement("style"); css.textContent = ".alt.mu,.mk,[data-menu]{display:none!important}.ppd{display:inline-flex;gap:.35em;align-items:center;justify-content:center;min-height:1em}.ppd i{width:.42em;height:.42em;border-radius:50%;background:currentColor;animation:ppd 1s ease-in-out infinite}.ppd i:nth-child(2){animation-delay:.15s}.ppd i:nth-child(3){animation-delay:.3s}@keyframes ppd{0%,70%,100%{opacity:.3;transform:none}35%{opacity:1;transform:translateY(-.3em)}}@media (prefers-reduced-motion:reduce){@keyframes ppd{0%,100%{opacity:.3}50%{opacity:1}}}.sro{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}.ii{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;margin-left:8px;border:1.5px solid currentColor;border-radius:50%;font:700 12px/1 system-ui,sans-serif;vertical-align:1px;opacity:.65}.fee[open] .ii,.fee summary:hover .ii{opacity:1}"; document.head.append(css);
 
   function api(path, body) {
     return fetch(path, body ? { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) } : {}).then(function (r) { return r.json(); }).catch(function () { return { error: "network" }; });
@@ -29,10 +29,11 @@
     while ((t = w.nextNode())) { var v = t.data; R.forEach(function (r) { if (r[1] && v.indexOf(r[0]) > -1) v = v.split(r[0]).join(r[1]); }); if (v !== t.data) t.data = v.replace(/, *$/, ""); }
   }
   function go(name, then) {
-    at = name; ppGo(name);
+    at = name; ppGo(name); uncover(); if (name === "mail" && window.ppWarm) ppWarm();
     if (guest) { var l = q(".lead"); if (l) l.dataset.gst = ""; }
     return Promise.resolve().then(function () { real(V); if (then) then(); });
   }
+  function uncover() { document.documentElement.classList.remove("cov"); } // the red screen that hides the homepage while a link from an email opens (see make-app.cjs)
   var set = function (e, t) { if (e) e.textContent = t; };
 
   /* ---- which screen belongs to this person now ---- */
@@ -67,13 +68,28 @@
     var main = all(".btn").filter(function (b) { return b.dataset.cp; })[0]; if (main) main.dataset.cp = [vals[0], vals[1], vals[2], eur(total)].join("\n");
     var ex = q(".lead.sm"); if (ex) ex.remove();
     if (pr.state === "ok") prCard(q(".u").closest(".rc"), pr);
+    why(rows[3]); if (fee.isConnected) info(fee);
+  }
+  function info(d) { var s = q("summary span", d); if (q(".ii", s)) return; var i = document.createElement("span"); i.className = "ii"; i.setAttribute("aria-hidden", "true"); i.textContent = "i"; s.append(i); }
+  function why(row) { // the i behind the ticket price: which ticket this is, or why this person has their own price
+    var T = tk.tiers || {}, n = Number(tk.price), now = Number(T.early), more = Number(T.normal) > 0 || Number(T.late) > 0, t;
+    if (tk.price_note) t = say("Your own price: ", "Il tuo prezzo: ") + tk.price_note;
+    else if (tk.ticket === "special") t = say("We agreed this price with you.", "È il prezzo che abbiamo concordato con te.");
+    else if (tk.ticket === "crew") t = say("The price for our crew.", "Il prezzo per la nostra crew.");
+    else if (tk.ticket === "late") t = say("Late ticket. The cheaper tickets were gone when you signed up.", "Biglietto late. Quando ti sei iscritto i biglietti più economici erano finiti.");
+    else if (tk.ticket === "normal") t = say("Normal ticket. The early tickets were gone when you signed up.", "Biglietto normal. Quando ti sei iscritto i biglietti early erano finiti.");
+    else if (now > n) t = say("Early ticket. You signed up when it was " + eur(n) + ". Now it is " + eur(now) + ".", "Biglietto early. Ti sei iscritto quando costava " + eur(n) + ". Ora costa " + eur(now) + ".");
+    else if (more) t = say("Early ticket. You signed up in time for the lowest price.", "Biglietto early. Ti sei iscritto in tempo per il prezzo più basso.");
+    else t = say("Normal ticket. This was the price when you signed up.", "Biglietto normal. È il prezzo di quando ti sei iscritto.");
+    if (tk.offer > 0) t += say(" You get " + eur(tk.offer) + " off, because you signed up before.", " Hai " + eur(tk.offer) + " di sconto, perché ti eri già iscritto in passato.");
+    var d = document.createElement("details"), s = document.createElement("summary"), p = document.createElement("p"); d.className = "fee why"; while (row.firstChild) s.append(row.firstChild); p.textContent = t; d.append(s, p); row.replaceWith(d); info(d);
   }
   function prCard(c, pr) {
     var url = location.origin + "/pr/" + pr.slug, left = pr.need - pr.counted, bs = all("button", c), list = all(".rl", c);
     set(q(".u", c), url.replace(/^https?:\/\//, ""));
     all("i", c).forEach(function (x, i) { x.classList.toggle("on", i < pr.counted); });
     set(q("b", c), Math.min(pr.counted, pr.need) + say(" of ", " su ") + pr.need + say(" paid", " hanno pagato"));
-    var p = q("b", c).closest("p").nextElementSibling; set(p, left > 0 ? eur(pr.back) + say(" back so far. ", " indietro finora. ") + left + say(" more and it is ", " in più e arrivi a ") + eur(pr.off) + "." : say("You get ", "Ti restituiamo ") + eur(pr.back) + say(" back.", "."));
+    var p = q("b", c).closest("p").nextElementSibling; set(p, left > 0 ? say(eur(pr.back) + " back so far. ", "Finora ti ridiamo " + eur(pr.back) + ". ") + left + say(" more and it is ", " in più e arrivi a ") + eur(pr.off) + "." : say("You get ", "Ti restituiamo ") + eur(pr.back) + say(" back.", "."));
     var tpl = list[0]; list.slice(1).forEach(function (x) { x.remove(); });
     (pr.friends || []).forEach(function (f) { var r = tpl.cloneNode(true); set(r.firstElementChild, f.name); set(r.lastElementChild, f.paid ? (f.counts ? say("paid", "pagato") : say("paid, came before", "pagato, non è la prima volta")) : f.status === "approved" ? say("to pay", "da pagare") : say("in review", "in verifica")); tpl.before(r); }); tpl.remove();
     if (bs[0]) copy(bs[0], url);
@@ -142,6 +158,7 @@
     var box = q(".hp", P).parentElement, tpl = box._t || (box._t = all(".hp", box)[1].cloneNode(true)); all(".hp,.mt0", box).forEach(function (x) { x.remove(); });
     set(q(".mu", box), me.events.length ? say("Your tickets stay here.", "I tuoi biglietti restano qui.") : say("Your events come here.", "I tuoi eventi arrivano qui."));
     me.events.forEach(function (e) { var h = tpl.cloneNode(true), d = new Date(e.starts_at || NaN), x = all("dd", h); set(q("summary b", h), e.name); set(q("summary span", h), isNaN(d) ? "" : d.toLocaleDateString(loc(), { day: "numeric", month: "long", year: "numeric" })); var em = q("em", h), came = e.status === "in"; set(em, came ? say("You came", "C’eri") : say("Missed out", "Te lo sei perso")); em.classList.toggle("ms", !came); if (!e.code) h.classList.add("nc"); if (x[0]) x[0].parentElement.remove(); set(x[1], e.code || "–"); all("button", h).forEach(function (b) { b.remove(); }); box.append(h); });
+    set(q("[data-reset]", P), a.pw ? say("Reset password", "Reimposta la password") : say("Set your password, so you can sign up easily next time", "Scegli una password, così la prossima volta ti iscrivi in un attimo"));
     all("[data-m]", P).forEach(function (b) { var t = b.textContent; if (/all devices|tutti i dispositivi/i.test(t)) { b.removeAttribute("data-m"); b.dataset.outall = ""; } else (b.closest("li") || b).remove(); });
   }
   function ctas() { // signed up and email confirmed: the button is your ticket (Matt, 25 Dec 2026). Not for who was declined, removed or too late
@@ -162,8 +179,8 @@
   /* ---- clicks: first here, so the example version of a button never runs ---- */
   function stop(e) { e.preventDefault(); e.stopImmediatePropagation(); }
   function wait(b, p) { // the button answers at once and cannot be pressed twice. "Done" only comes after the server said so
-    var was = b.textContent; busy = true; b.disabled = true; b.textContent = say("Sending…", "Invio…"); b.setAttribute("aria-busy", "true");
-    return p.then(function (r) { busy = false; b.disabled = false; b.removeAttribute("aria-busy"); b.textContent = was; return r; });
+    var was = b.textContent; busy = true; b.disabled = true; b.style.minWidth = b.offsetWidth + "px"; b.innerHTML = '<span class="ppd" aria-hidden="true"><i></i><i></i><i></i></span><span class="sro">' + say("Sending", "Invio") + "</span>"; b.setAttribute("aria-busy", "true");
+    return p.then(function (r) { busy = false; b.disabled = false; b.removeAttribute("aria-busy"); b.style.minWidth = ""; b.textContent = was; return r; });
   }
   /* Instagram as people type it: with or without @, or the whole link. The phone in any format */
   function handle(v) { v = v.trim().replace(/^(https?:\/\/)?(www\.|m\.)?instagram\.com\//i, "").replace(/[/?#].*$/, "").replace(/^@+/, "").trim().toLowerCase(); return /^(?!\.)(?!.*\.\.)[a-z0-9._]{1,30}$/.test(v) && !/\.$/.test(v) && /[a-z0-9]/.test(v) ? "@" + v : ""; }
@@ -222,6 +239,7 @@
     if (d.go !== undefined && b.closest("#prof")) { stop(e); return next(); }
     if (d.prof !== undefined) return profile();
     if (d.out !== undefined || d.outall !== undefined) { stop(e); return api("/api/account/logout", { all: d.outall !== undefined }).then(function () { location.replace("/"); }); }
+    if (d.reset !== undefined && me.account && !me.account.pw) { stop(e); return go("newpw", function () { var p = q(".pg5"); if (p) p.remove(); set(q("h2"), say("Set your password", "Scegli una password")); set(q("[data-next]"), say("Save password", "Salva la password")); }); }
     if (d.reset !== undefined) { stop(e); mail = me.email; lost = true; return wait(b, start(mail, b.parentElement)).then(function (r) { if (r.error) { var m = q(".pmsg", document.getElementById("prof")); set(m, (WORDS[r.error] || [r.error, r.error])[it() ? 1 : 0]); return; } sent(true); }); }
     if (d.notifyNext !== undefined) return news(e, b);
     if (d.nophoto !== undefined) { stop(e); return api("/api/account/photo", { jpeg: null }).then(function () { me.photo = null; photo(); }); }
@@ -234,7 +252,7 @@
       if (d.forgot !== undefined) return ask(b, m.value.trim(), true); if (!inn) return ask(b, m.value.trim());
       var pw = $("f-pw"); if (!pw.value) { fail("pw"); return pw.focus(); }
       return wait(b, api("/api/account/login", { email: m.value.trim(), password: pw.value })).then(function (r) { if (r.error) { fail(r.error); return pw.select(); } who(r); return load().then(function () { next(); }); }); }
-    if (d.next !== undefined && at === "newpw") { stop(e); if (!ppTwice()) { fail(say("The two passwords are not the same.", "Le due password non sono uguali.")); return $("f-pw2").focus(); } return wait(b, api("/api/account/password", { password: $("f-pw").value, lang: it() ? "it" : "en" })).then(function (r) { if (r.error) return fail(r.error); next(); }); }
+    if (d.next !== undefined && at === "newpw") { stop(e); if (!ppTwice()) { fail(say("The two passwords are not the same.", "Le due password non sono uguali.")); return $("f-pw2").focus(); } return wait(b, api("/api/account/password", { password: $("f-pw").value, lang: it() ? "it" : "en" })).then(function (r) { if (r.error) return fail(r.error); if (me.account && !me.account.pw) { me.account.pw = true; Q.close(); profile(); return set(q(".pmsg", $("prof")), say("Password saved", "Password salvata")); } next(); }); }
     if (d.next !== undefined && at === "details") { stop(e); var g = function (i) { return $(i).value.trim(); }; var bad = ["f-name", "f-ig", "f-phone"].filter(function (i) { return !check($(i)); }); if (bad.length) return $(bad[0]).focus(); if (!$("f-age").checked) return fail(say("Please tick the box.", "Spunta la casella."));
       return send(b, { name: g("f-name"), ig: handle(g("f-ig")), phone: phone(g("f-phone")), rules: true }); }
     if (d.resend !== undefined) { stop(e); return ask(b, mail, lost); }
@@ -260,13 +278,16 @@
     var c = (/^#confirm\.([0-9a-f]{64})$/.exec(h) || [])[1];
     var ph = /^#photos(?:\.([a-z0-9]{24}))?$/.exec(h); if (ph) { want(true); ptok = ph[1] || ""; }
     if (k || t || c || ph) history.replaceState(null, "", location.pathname + location.search);
-    api("/api/event").then(function (d) { ev = d.error ? {} : d; home(); return k ? api("/api/account/confirm", { k: k }) : api("/api/account/me"); }).then(function (d) {
+    // the event is already in the page (src/index.js), and who you are is asked at the same moment
+    if (window.ppEv) { ev = window.ppEv; home(); }
+    var E = window.ppEv ? null : api("/api/event").then(function (d) { ev = d.error ? {} : d; home(); });
+    Promise.all([k ? api("/api/account/confirm", { k: k }) : api("/api/account/me"), E]).then(function (r) { var d = r[0];
       if (k && d.error) return api("/api/account/me").then(function (m) { who(m); return load().then(function () { if (m.in) next(); else go("mismatch"); }); });
       who(d); if (t && t !== tok) { tok = t; guest = !me.account; }
       return load().then(function () { if (c) return api("/api/updates/confirm", { k: c }).then(function (d) { if (d.ok && ev.requests_open) next(); else if (d.ok || d.error === "link") ppListed(!!d.ok); }); if (k && h.slice(0, 4) === "#pw." && me.account) go("newpw"); else if (k || (t && tk)) next(); else if (ph) openPhotos(); else if (location.hash === "#request" && ev.requests_open) next(); });
-    });
+    }).then(uncover, function (e) { uncover(); throw e; });
   }
   // the link from an email, opened in a tab that already shows the site
   addEventListener("hashchange", function () { if (/^#((in|pw|t|confirm)\.|photos)/.test(location.hash)) location.reload(); });
-  if (document.readyState === "complete") begin(); else addEventListener("load", begin);
+  begin(); // this file is deferred: the page is there, the photos may still be loading
 })();

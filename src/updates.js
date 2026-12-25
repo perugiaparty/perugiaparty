@@ -263,6 +263,7 @@ async function join(req, env, b, getEvent) {
   if (await over(env, "mails:" + new Date().toISOString().slice(0, 10), PER_DAY, 2 * DAY)) return no("full", 503);
 
   const key = await mac(env, "updates|" + email); // always the same for one address, so old stop links keep working
+  await env.DB.prepare("DELETE FROM updates_list WHERE key_hash = ? AND email LIKE 'gone:%'").bind(await sha(key)).run(); // they ask for it again themselves
   await env.DB.prepare("INSERT INTO updates_list (email, lang, key_hash, created_at) VALUES (?1, ?2, ?3, ?4) ON CONFLICT(email) DO UPDATE SET lang = ?2, key_hash = ?3, created_at = CASE WHEN confirmed_at IS NULL THEN ?4 ELSE created_at END").bind(email, lang, await sha(key), Date.now()).run();
   try { const site = env.SITE || "https://perugiaparty.com", here = env.ACCOUNTS === "on" ? `${site}/#confirm.${key}` : undefined; // the new homepage answers itself, no extra page
     await sendMail(env, email, e ? signupMail(site, key, lang, e, await poster(env, "sign", e.name), here) : confirmMail(site, key, lang, here)); } catch (e) {
@@ -273,9 +274,14 @@ async function join(req, env, b, getEvent) {
   return out({ ok: true }); // the same answer for a new and a known address
 }
 const KEY = /^[0-9a-f]{64}$/;
+// who has a paid ticket also hears about the next events (terms, point 4; privacy, 2.10). Never who stopped before, also not after their address is gone
+export async function addCustomer(env, email, lang) {
+  if (!updatesOn(env) || !normEmail(email)) return;
+  const now = Date.now(); await env.DB.prepare("INSERT INTO updates_list (email, lang, key_hash, created_at, confirmed_at) SELECT ?1, ?2, ?3, ?4, ?4 WHERE NOT EXISTS (SELECT 1 FROM updates_list WHERE key_hash = ?3 AND stopped_at IS NOT NULL) ON CONFLICT(email) DO UPDATE SET confirmed_at = COALESCE(confirmed_at, ?4) WHERE stopped_at IS NULL").bind(email, lang === "it" ? "it" : "en", await sha(await mac(env, "updates|" + email)), now).run();
+}
 async function confirm(env, k, getEvent) {
   if (typeof k !== "string" || !KEY.test(k)) return no("link");
-  const r = await env.DB.prepare("UPDATE updates_list SET confirmed_at = CASE WHEN confirmed_at IS NULL OR stopped_at IS NOT NULL THEN ?2 ELSE confirmed_at END, stopped_at = NULL WHERE key_hash = ?1 RETURNING lang").bind(await sha(k), Date.now()).first();
+  const r = await env.DB.prepare("UPDATE updates_list SET confirmed_at = CASE WHEN confirmed_at IS NULL OR stopped_at IS NOT NULL THEN ?2 ELSE confirmed_at END, stopped_at = NULL WHERE key_hash = ?1 AND email NOT LIKE 'gone:%' RETURNING lang").bind(await sha(k), Date.now()).first();
   return r ? out({ ok: true, lang: r.lang, open: !!openEvent(await getEvent(env)) }) : no("link", 404);
 }
 async function stop(env, k) {
@@ -286,7 +292,9 @@ async function stop(env, k) {
 /* every night: forget who never confirmed, and who stopped, after 30 days */
 export async function cleanUpdates(env) {
   const old = Date.now() - 30 * DAY;
-  await env.DB.batch([env.DB.prepare("DELETE FROM updates_list WHERE (confirmed_at IS NULL AND created_at < ?1 AND key_hash NOT LIKE 'wait:%') OR stopped_at < ?1").bind(old),
+  await env.DB.batch([env.DB.prepare("DELETE FROM updates_list WHERE (confirmed_at IS NULL AND created_at < ?1 AND key_hash NOT LIKE 'wait:%') AND stopped_at IS NULL").bind(old),
+    // who stopped: the address goes, an unreadable code stays, so a next ticket never puts them back on the list
+    env.DB.prepare("UPDATE updates_list SET email = 'gone:' || key_hash WHERE stopped_at < ?1 AND email NOT LIKE 'gone:%'").bind(old),
     env.DB.prepare("DELETE FROM updates_sent WHERE news_id IN (SELECT id FROM updates_news WHERE done_at < ?1)").bind(old),
     // came in, or paid for a night that is over: the five euro is used for good
     env.DB.prepare("UPDATE updates_offers SET used_at = ?1 WHERE used_at IS NULL AND EXISTS (SELECT 1 FROM guests g WHERE g.event = updates_offers.event AND (lower(g.ig) = updates_offers.ig OR g.token = updates_offers.token) AND COALESCE(g.price, 0) > 0 AND (g.status = 'in' OR (g.status = 'paid' AND g.event <> COALESCE((SELECT tag FROM event WHERE id = 1), ''))))").bind(Date.now()),
