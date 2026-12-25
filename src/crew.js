@@ -285,23 +285,6 @@ export async function apiCrew(req, env, action, { getEvent, json }) {
   const ev = await getEvent(env);
   if (!ev || !ev.tag) return json({ error: "There is no event set up right now." }, 403);
 
-  if (action === "signup") {
-    const name = clean(body.name, 60), ig = normIg(clean(body.ig, 60)), user = clean(body.user, 40).toLowerCase().replace(/^@+/, "");
-    const pw = String(body.password || "");
-    if (name.length < 2) return json({ error: "Write your full name." }, 400);
-    if (!/^@[a-z0-9._]{1,30}$/.test(ig)) return json({ error: "Write your Instagram username." }, 400);
-    if (!/^[a-z0-9._]{3,30}$/.test(user)) return json({ error: "Username: 3 to 30 letters, numbers, dots or underscores." }, 400);
-    if (pw.length < 8 || pw.length > 200) return json({ error: "Password: at least 8 characters." }, 400);
-    if (await env.DB.prepare("SELECT 1 FROM crew WHERE user = ?").bind(user).first()) return json({ error: "That username is taken. Pick another one." }, 409);
-    const same = await env.DB.prepare("SELECT ig_ok, approved FROM crew WHERE lower(ig) = ?").bind(ig).first();
-    if (same) return json({ error: Number(same.approved) === 1 ? "This Instagram already has a crew account. Log in instead." : "This Instagram already signed up. Wait for Matt to approve you." }, 409);
-    const salt = hex(crypto.getRandomValues(new Uint8Array(16)));
-    const vcode = newCrewCode();
-    await env.DB.prepare("INSERT INTO crew (name, user, salt, pw_hash, lead, created_at, ig, ig_ok, vcode, approved, notified) VALUES (?, ?, ?, ?, 0, ?, ?, 0, ?, 0, 0)")
-      .bind(name, user, salt, await crewLock(env, await crewHash(pw, salt)), Date.now(), ig, vcode).run();
-    return json({ ok: true, vcode, ig });
-  }
-
   if (action === "login") {
     const user = clean(body.user, 40).toLowerCase().replace(/^@+/, "");
     const pw = String(body.password || "").slice(0, 200);

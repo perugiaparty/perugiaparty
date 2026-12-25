@@ -172,12 +172,31 @@ export async function sendWaiting(env) {
 
 /* ---- five euro off, once per person ----
    Matt, 24 Dec 2026: everyone who ever signed up for an earlier event gets it by itself, once, on the next event they sign up for.
-   It belongs to their Instagram. No place in the end: it moves along to the next event. Came or paid: gone for good. */
-const USED = "EXISTS (SELECT 1 FROM guests g WHERE g.event = updates_offers.event AND lower(g.ig) = updates_offers.ig AND g.status IN ('in','paid') AND COALESCE(g.price, 0) > 0)";
+   It belongs to the person: found by their Instagram, email, WhatsApp or full name (Matt, 25 Dec 2026), because the old lists have no email.
+   No place in the end: it moves along to the next event. Came or paid: gone for good. */
+const USED = "EXISTS (SELECT 1 FROM guests g WHERE g.event = updates_offers.event AND (lower(g.ig) = updates_offers.ig OR g.token = updates_offers.token) AND g.status IN ('in','paid') AND COALESCE(g.price, 0) > 0)";
+const digits = (p) => { const d = String(p || "").replace(/\D/g, ""); return d.length >= 9 ? d.slice(-9) : ""; }; // the last nine: with or without +39
+const plain = (n) => String(n || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z ]+/g, " ").replace(/ +/g, " ").trim();
+// the name this person's 5 euro is kept under, or "" when they never signed up before
+export async function knownAs(env, event, { ig, email, phone, name }) {
+  const h = String(ig || "").toLowerCase();
+  if (h && (await env.DB.prepare("SELECT 1 FROM guests WHERE lower(ig) = ?1 AND event <> ?2 UNION SELECT 1 FROM people WHERE ig = ?1 AND came_before = 1 LIMIT 1").bind(h, event).first())) return h;
+  const { results } = await env.DB.prepare("SELECT ig, phone, name, CASE WHEN email_verified_at IS NOT NULL THEN email END AS email FROM guests WHERE event <> ? ORDER BY created_at DESC").bind(event).all();
+  const d = digits(phone), n = plain(name), full = n.includes(" ") ? n : "";
+  const r = (email && results.find((g) => g.email === email)) || (d && results.find((g) => digits(g.phone) === d)) || (full && results.find((g) => plain(g.name) === full));
+  return !r ? "" : r.ig ? r.ig.toLowerCase() : r.email ? "@~" + (await sha("mail|" + r.email)).slice(0, 20) : "";
+}
+export async function giveOfferTo(env, who, event, token) {
+  if (!updatesOn(env) || !event) return;
+  const key = await knownAs(env, event, who); if (!key) return;
+  // the same event again only after their earlier place there ended, so one person never gets it twice
+  await env.DB.prepare(`INSERT INTO updates_offers (ig, event, created_at, token) VALUES (?1, ?2, ?3, ?4) ON CONFLICT (ig) DO UPDATE SET event = ?2, token = ?4 WHERE used_at IS NULL AND NOT ${USED}
+    AND (event <> ?2 OR NOT EXISTS (SELECT 1 FROM guests g WHERE g.event = ?2 AND g.token <> ?4 AND (g.token = updates_offers.token OR lower(g.ig) = updates_offers.ig) AND g.status IN ('requested','waitlist','approved','paid','in')))`).bind(key, event, Date.now(), token).run();
+}
 export async function giveOffer(env, ig, event) {
   if (!updatesOn(env) || !ig || !event) return;
   await env.DB.prepare(`INSERT INTO updates_offers (ig, event, created_at) SELECT ?1, ?2, ?3 WHERE EXISTS (SELECT 1 FROM guests WHERE lower(ig) = ?1 AND event <> ?2) OR EXISTS (SELECT 1 FROM people WHERE ig = ?1 AND came_before = 1)
-    ON CONFLICT (ig) DO UPDATE SET event = ?2 WHERE event <> ?2 AND used_at IS NULL AND NOT ${USED}`).bind(ig.toLowerCase(), event, Date.now()).run();
+    ON CONFLICT (ig) DO UPDATE SET event = ?2, token = NULL WHERE event <> ?2 AND used_at IS NULL AND NOT ${USED}`).bind(ig.toLowerCase(), event, Date.now()).run();
 }
 // tells everyone on the list who signed up before, one time ever, when an event is open and they have not signed up for it yet
 export async function sendOffers(env) {
@@ -207,9 +226,9 @@ export async function sendOffers(env) {
 }
 // what this guest gets off. A site without the table yet has no offers
 export async function offerOff(env, g) {
-  if (!g || !g.ig || !(Number(g.price) > 0)) return 0;
-  try { const r = await env.DB.prepare("SELECT off FROM updates_offers WHERE ig = ?1 AND event = ?2").bind(String(g.ig).toLowerCase(), g.event).first(); return r ? Number(r.off) || 0 : 0; }
-  catch (e) { if (/no such table/.test(e.message)) return 0; throw e; }
+  if (!g || !(Number(g.price) > 0) || g.ticket === "crew" || g.ticket === "special") return 0; // a price Matt typed is the price
+  try { const r = await env.DB.prepare("SELECT off FROM updates_offers WHERE event = ?2 AND (token = ?3 OR (?1 <> '' AND ig = ?1 AND token IS NULL)) LIMIT 1").bind(String(g.ig || "").toLowerCase(), g.event, g.token || "").first(); return r ? Number(r.off) || 0 : 0; }
+  catch (e) { if (/no such (table|column)/.test(e.message)) return 0; throw e; }
 }
 /* ---- routes ---- */
 export async function apiUpdates(req, env, action, { getEvent }) {
@@ -270,7 +289,7 @@ export async function cleanUpdates(env) {
   await env.DB.batch([env.DB.prepare("DELETE FROM updates_list WHERE (confirmed_at IS NULL AND created_at < ?1 AND key_hash NOT LIKE 'wait:%') OR stopped_at < ?1").bind(old),
     env.DB.prepare("DELETE FROM updates_sent WHERE news_id IN (SELECT id FROM updates_news WHERE done_at < ?1)").bind(old),
     // came in, or paid for a night that is over: the five euro is used for good
-    env.DB.prepare("UPDATE updates_offers SET used_at = ?1 WHERE used_at IS NULL AND EXISTS (SELECT 1 FROM guests g WHERE g.event = updates_offers.event AND lower(g.ig) = updates_offers.ig AND COALESCE(g.price, 0) > 0 AND (g.status = 'in' OR (g.status = 'paid' AND g.event <> COALESCE((SELECT tag FROM event WHERE id = 1), ''))))").bind(Date.now()),
+    env.DB.prepare("UPDATE updates_offers SET used_at = ?1 WHERE used_at IS NULL AND EXISTS (SELECT 1 FROM guests g WHERE g.event = updates_offers.event AND (lower(g.ig) = updates_offers.ig OR g.token = updates_offers.token) AND COALESCE(g.price, 0) > 0 AND (g.status = 'in' OR (g.status = 'paid' AND g.event <> COALESCE((SELECT tag FROM event WHERE id = 1), ''))))").bind(Date.now()),
     // no longer on the list: the address goes, the unreadable id stays
     env.DB.prepare("UPDATE updates_offer_sent SET email = NULL WHERE email NOT IN (SELECT email FROM updates_list)")]);
 }

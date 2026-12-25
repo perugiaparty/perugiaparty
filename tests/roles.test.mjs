@@ -57,7 +57,7 @@ test("no price, status or role can be sent along by a guest", async () => {
   const g = await s.DB.prepare("SELECT ig, price, status, ticket, code, is_returning FROM guests WHERE token = ?").bind(r.d.token).first(); assert.deepEqual([g.ig, g.price, g.status, g.ticket, g.is_returning], ["@new.guest", 10, "approved", "early", 0]); assert.notEqual(g.code, "FREE");
 });
 test("when counting fails, password and code pages refuse. Normal pages stay open", async () => {
-  await run("DROP TABLE hits"); assert.equal((await call("/api/door/login", { password: "test-door" })).http, 429); for (const p of ["/api/login", "/api/crew/login", "/api/crew/signup", "/api/photos"]) assert.equal((await call(p, { user: "x", password: "x" })).http, 429, p);
+  await run("DROP TABLE hits"); assert.equal((await call("/api/door/login", { password: "test-door" })).http, 429); for (const p of ["/api/login", "/api/crew/login", "/api/photos"]) assert.equal((await call(p, { user: "x", password: "x" })).http, 429, p);
   assert.equal((await call("/api/account/start", { email: "z@example.test" })).http, 500); assert.equal((await call("/api/event")).http, 200); assert.equal((await call("/api/ticket?t=" + A)).http, 200);
   await run("CREATE TABLE hits (k TEXT PRIMARY KEY, n INTEGER NOT NULL, reset INTEGER NOT NULL)");
 });

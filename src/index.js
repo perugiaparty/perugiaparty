@@ -324,6 +324,12 @@ function parseProgram(text) {
 }
 
 // Log in on any phone with Instagram + personal code.
+// photos with the email login: every event this confirmed email had a ticket for (Matt, 25 Dec 2026)
+async function photosOf(env, email) {
+  const rows = (await env.DB.prepare("SELECT h.name, h.site_title, h.photos_url, h.photos_until FROM history h WHERE h.photos_url IS NOT NULL AND h.tag IN (SELECT g.event FROM guests g WHERE g.email = ?1 AND g.email_verified_at IS NOT NULL AND g.status IN ('paid','in') AND NOT EXISTS (SELECT 1 FROM people p WHERE p.ig = lower(g.ig) AND p.blocked = 1)) ORDER BY h.closed_at DESC").bind(email).all()).results || [];
+  const live = rows.filter((r) => !Number(r.photos_until) || Number(r.photos_until) > Date.now());
+  return { gone: rows.length > live.length, albums: live.map((r) => ({ title: r.site_title || r.name, url: r.photos_url, until: Number(r.photos_until) || null })) };
+}
 // party photos: only for people who signed up (confirmed on Instagram) for that party; the album link never sits in the page
 async function apiPhotos(req, env) {
   let body; try { body = await req.json(); } catch { return json({ error: "Bad request" }, 400); }
@@ -332,6 +338,8 @@ async function apiPhotos(req, env) {
   if (TOKEN_RE.test(t)) {
     const g = await env.DB.prepare("SELECT token, ig FROM guests WHERE token = ?").bind(t).first();
     ig = g ? normIg(g.ig) : ""; if (g && !ig) one = g.token;
+  } else if (accountsOn(env)) {
+    return json({ error: "Log in with your email." }, 401); // anyone can type a name; only the email proves who you are
   } else if (body.ig) {
     // the Instagram they signed up with
     ig = normIg(clean(body.ig, 40));
@@ -1253,7 +1261,7 @@ function secure(res) {
   return out;
 }
 
-const ACC = { getEvent, payableNow, isBlocked, isReturner, soldOut, tierNow, tierCount, returnersOnly, resolveInvite, prSlugify, normIg, newToken, newVcode, upsertPerson, giveOffer, clean };
+const ACC = { getEvent, photosOf, payableNow, isBlocked, isReturner, soldOut, tierNow, tierCount, returnersOnly, resolveInvite, prSlugify, normIg, newToken, newVcode, upsertPerson, giveOffer, clean };
 
 export default {
   async fetch(req, env, ctx) {
@@ -1329,7 +1337,6 @@ async function route(req, env) {
         if (url.pathname.startsWith("/api/crew/") && req.method === "POST") {
           const action = url.pathname.slice(10);
           if (action === "login" && (await tooMany(req, env, "crew"))) return slowDown();
-          if (action === "signup" && (await tooMany(req, env, "crewsign"))) return slowDown();
           return await apiCrew(req, env, action, { getEvent, json });
         }
         if (url.pathname === "/api/door/login" && req.method === "POST") return await apiDoor(req, env, "login");
@@ -1361,6 +1368,7 @@ async function route(req, env) {
     if (url.pathname === "/index.html") return Response.redirect(url.origin + "/" + url.search, 301);
     if (url.pathname === "/it") return Response.redirect(new URL("/italian", url).toString(), 301);
     // with email accounts the ticket and the marketeer link live on the homepage. Old links and saved pages keep working
+    if (accountsOn(env) && /^\/photos(?:\.html)?\/?$/.test(url.pathname)) { const t = url.searchParams.get("t") || ""; return new Response(null, { status: 302, headers: { location: "/#photos" + (TOKEN_RE.test(t) ? "." + t : ""), "cache-control": "no-store" } }); }
     const old = accountsOn(env) && /^\/(ticket|biglietto|pr)(?:\.html)?\/?$/.exec(url.pathname);
     if (old) { const t = url.searchParams.get("t") || "", to = (old[1] === "biglietto" ? "/italian" : "/") + (TOKEN_RE.test(t) ? "#t." + t : "#request"); return new Response(null, { status: 302, headers: { location: to, "cache-control": "no-store" } }); }
     if (url.pathname === "/" || url.pathname === "/italian" || url.pathname === "/erasmus") return homepage(req, env);

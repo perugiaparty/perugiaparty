@@ -315,19 +315,6 @@ body{font-variant-numeric:lining-nums}.emg:has([data-sosat]){grid-template-colum
     <input id="pw" type="password" autocomplete="current-password" placeholder="Password" aria-label="Password" enterkeyhint="go">
     <p class="err" id="lerr" role="alert"></p>
     <button class="big" type="submit" id="lbtn">Log in</button>
-    <button class="linkbtn" type="button" data-go-signup>New here? <b>Join the crew</b></button>
-  </form>
-
-  <form class="login hide" id="signup" novalidate>
-    <img class="logo" src="/home/fbbc6141cbc6.png" alt="PerugiaParty">
-    <h1>Join the crew</h1>
-    <input id="s-name" autocomplete="name" placeholder="Full name" maxlength="60">
-    <input id="s-ig" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="@instagram" maxlength="60">
-    <input id="s-user" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Username" maxlength="30">
-    <input id="s-pw" type="password" autocomplete="new-password" placeholder="Password (min. 8)" maxlength="200">
-    <p class="err" id="serr" role="alert"></p>
-    <button class="big" type="submit" id="sbtn">Join</button>
-    <button class="linkbtn" type="button" data-go-login>Have an account? <b>Log in</b></button>
   </form>
 
   <section class="login hide" id="pending">
@@ -425,17 +412,16 @@ $("#login").addEventListener("submit", async (e) => {
 });
 $("#lockbtn").addEventListener("click", () => { if (isDev()) fetch("/api/crew/logout", { method: "POST", headers: { "content-type": "application/json" }, body: "{}", keepalive: true }).catch(() => {}); try { localStorage.removeItem("pp_crew_on"); } catch (x) {} lock(); });
 
-/* ---------- sign up: own password, Instagram code, then Matt approves ---------- */
-function screen(id) { document.body.classList.add("auth"); for (const x of ["login", "signup", "pending"]) $("#" + x).classList.toggle("hide", x !== id); const f = $("#" + id + " input"); if (f) f.focus(); }
+/* ---------- log in; an older sign-up may still have to send its code ---------- */
+function screen(id) { document.body.classList.add("auth"); for (const x of ["login", "pending"]) $("#" + x).classList.toggle("hide", x !== id); const f = $("#" + id + " input"); if (f) f.focus(); }
 document.addEventListener("click", (e) => {
   const prok = e.target.closest("[data-prok]"); if (prok) return act("pr_ok", { id: Number(prok.dataset.prok) }, "Accepted \u00b7 they get their link");
   const prno = e.target.closest("[data-prno]"); if (prno) return act("pr_no", { id: Number(prno.dataset.prno) }, "Declined");
-  if (e.target.closest("[data-go-signup]")) { history.replaceState(null, "", "#join"); screen("signup"); }
   if (e.target.closest("[data-go-login]")) { history.replaceState(null, "", location.pathname); screen("login"); }
 });
 function enter(d) {
   S = d;
-  document.body.classList.remove("auth"); $("#login").classList.add("hide"); $("#signup").classList.add("hide"); $("#pending").classList.add("hide"); $("#view").classList.remove("hide"); $("#lockbtn").classList.remove("hide");
+  document.body.classList.remove("auth"); $("#login").classList.add("hide"); $("#pending").classList.add("hide"); $("#view").classList.remove("hide"); $("#lockbtn").classList.remove("hide");
   tab = "home"; draw(); checkPush().then(() => { if (token) draw(); });
   clearInterval(timer); timer = setInterval(refresh, 20000);
 }
@@ -461,7 +447,7 @@ function enter(d) {
   }
   screen("login"); $("#lerr").textContent = "That link expired. Open /crew from the admin panel again.";
 })();
-if (location.hash === "#join") screen("signup");
+if (location.hash === "#join") history.replaceState(null, "", location.pathname); // only the organiser adds crew
 function showCode(vcode, ig) {
   $("#pend-body").innerHTML = `<p class="sub" style="margin:-8px 0 14px">Send this code to <b style="color:var(--txt)">@perugiaparty</b> from ${esc(ig)}</p>
     <div class="code">${esc(vcode)}</div>
@@ -469,20 +455,6 @@ function showCode(vcode, ig) {
   const b = $("#sendcode"); if (b) b.addEventListener("click", () => { try { navigator.clipboard.writeText(vcode); } catch (x) {} });
   screen("pending");
 }
-$("#signup").addEventListener("submit", async (e) => {
-  e.preventDefault();
-  const body = { name: $("#s-name").value.trim(), ig: $("#s-ig").value.trim(), user: $("#s-user").value.trim(), password: $("#s-pw").value };
-  if (!body.name || !body.ig || !body.user || !body.password) { $("#serr").textContent = "Fill in everything."; return; }
-  $("#sbtn").disabled = true; $("#serr").textContent = "";
-  try {
-    const r = await fetch("/api/crew/signup", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), cache: "no-store" });
-    const d = await r.json().catch(() => ({}));
-    if (!r.ok) { $("#serr").textContent = d.error || "Could not sign up."; return; }
-    $("#s-pw").value = ""; $("#user").value = body.user.toLowerCase();
-    showCode(d.vcode, d.ig);
-  } catch (x) { $("#serr").textContent = "No connection. Try again."; }
-  finally { $("#sbtn").disabled = false; }
-});
 // away for more than 5 minutes: ask the password again (notes are saved first)
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) { hiddenAt = Date.now(); if (noteDirty) saveNote(true); return; }
@@ -575,11 +547,6 @@ function upsBox() {
   ${r.slice(0, allUps ? 999 : 8).map((g) => { const on = openG === g.id, p = payOf(g), iv = g.brought || []; return `<div class="ur ${on ? "on" : ""}"><button type="button" class="ub" data-g="${g.id}" aria-expanded="${on}"><span class="n"><b>${esc(g.n)}${g.at > seen ? bang("New") : ""}</b><i>${DID[g.st]}${iv.length ? ", invited " + iv.length : ""}</i></span><span class="${p[0]}">${p[1]}</span><span>${g.pr ? "Marketeer" : ""}</span><span>${g.old ? "Came before" : "First time"}</span><em>${ago(g.at)}</em></button>${on ? `<div class="iv">${iv.length ? iv.map((x) => `<p><span>${esc(x.n)}</span><span>${DID[x.st] === "signed up" ? "not approved yet" : DID[x.st]}</span></p>`).join("") : "<p>Has not invited anyone.</p>"}</div>` : ""}</div>`; }).join("") || `<p class="mu">Nobody signed up yet.</p>`}
   ${r.length > 8 ? `<button type="button" class="qt" data-allups>${allUps ? "Show fewer" : "Show all " + r.length}</button>` : ""}</section>`;
 }
-const MORE = () => { const o = list("todo", false).length, b = list("buy", false).length; return [["home", "Tasks and messages", o ? o + " open" : "All done"], ["need", "To buy", b ? b + " open" : "Everything is bought"], ["att", "Crew and shifts", "Who comes, when and where"], ["more:spend", "My receipts", "What you paid yourself"], ["more:info", "Info", "What to know for the night"], ["more:risk", "Plan B", "If this happens, we do this"], ["more:notes", "Notes", "Only you see this"], ["more:night", "Next nights", "Dates and jobs"], ...(S.pr ? [["more:pr", "Marketeers", "Friends they bring"]] : []), ...(S.bilancio ? [["more:bil", "Budget", "What we spend"]] : []), ["more:dec", "Decisions", "What we agreed"], ["more:retro", "After the event", "What went well"]]; };
-const VIEW = { home: () => homeView(), need: () => needView(), att: () => attView(), spend: () => spendView(), info: () => infoView(), risk: () => riskView(), notes: () => notesView(), night: () => nightView(), pr: () => prView(), bil: () => bilView(), dec: () => decView(), retro: () => retroView() };
-function moreBox() {
-  return `<section class="card mor"><h3>More</h3>${MORE().map(([k, l, d]) => { const on = openMore === k; return `<div class="mi ${on ? "on" : ""}"><button type="button" data-more="${k}" aria-expanded="${on}"><b>${l}</b><span>${d}</span></button>${on ? `<div class="mv">${VIEW[k.replace("more:", "")]()}</div>` : ""}</div>`; }).join("")}</section>`;
-}
 function askBox() {
   const a = (S.asks || []).map((x, i) => x.on ? `<button type="button" data-ask="${i}">${esc(x.t)}</button>` : "").join("");
   return a ? `<section class="card"><h3>Ask the DJ or the bar</h3><p class="mu">Only they get it on their phone.</p><div class="emg asks">${a}</div></section>` : "";
@@ -590,11 +557,11 @@ function smallView() {
 }
 function pageView() {
   if (S.small) return smallView();
-  return `${msgBox()}${sosBox()}${askBox()}${notifBox()}${nums()}<section class="card"><h3>Find a guest</h3><input id="cq" type="search" placeholder="Type a name" aria-label="Find a guest" autocomplete="off" value="${esc(cq)}"><div id="cr" aria-live="polite">${cres()}</div></section>${upsBox()}${moreBox()}`;
+  return `${msgBox()}${sosBox()}${askBox()}${notifBox()}${nums()}<section class="card"><h3>Find a guest</h3><input id="cq" type="search" placeholder="Type a name" aria-label="Find a guest" autocomplete="off" value="${esc(cq)}"><div id="cr" aria-live="polite">${cres()}</div></section>${upsBox()}`;
 }
 document.addEventListener("input", (e) => { if (e.target.id === "cq") { cq = e.target.value; $("#cr").innerHTML = cres(); } });
 document.addEventListener("click", async (e) => {
-  const t = e.target.closest("[data-ask],[data-sos],[data-sosat],[data-sosx],[data-got],[data-seen],[data-g],[data-allups],[data-more]"); if (!t || !S) return; const d = t.dataset;
+  const t = e.target.closest("[data-ask],[data-sos],[data-sosat],[data-sosx],[data-got],[data-seen],[data-g],[data-allups]"); if (!t || !S) return; const d = t.dataset;
   if (d.ask) { t.disabled = true; await act("ask", { what: Number(d.ask) }, S.asks[d.ask].t + ", sent"); return; }
   if (d.sos) { sosAsk = Number(d.sos); draw(); const b = $("[data-sosat]"); if (b) b.focus(); return; }
   if ("sosx" in d) { sosAsk = null; draw(); return; }
@@ -603,7 +570,6 @@ document.addEventListener("click", async (e) => {
   if ("seen" in d) { store("pp_seen", Date.now()); draw(); return; }
   if (d.g) { openG = openG === d.g ? null : d.g; draw(); return; }
   if ("allups" in d) { allUps = !allUps; draw(); return; }
-  if (d.more) { if (noteDirty) saveNote(); const on = openMore === d.more; openMore = on ? null : d.more; adding = null; openId = null; [tab, sub] = on ? ["home", sub] : openMore.includes(":") ? openMore.split(":") : [openMore, sub]; draw(); }
 });
 
 /* ---------- views ---------- */

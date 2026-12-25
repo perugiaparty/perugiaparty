@@ -202,3 +202,36 @@ test("old ticket links open the same ticket on the homepage, the page never show
   for (const [p, l] of [["/ticket?t=" + t, "/#t." + t], ["/ticket.html?t=" + t, "/#t." + t], ["/biglietto.html?t=" + t, "/italian#t." + t], ["/ticket", "/#request"], ["/pr", "/#request"], ["/ticket?t=//evil.test", "/#request"]]) assert.deepEqual(await go(p), [302, l], p);
   assert.ok(!(await (await s.mf.dispatchFetch(O + "/")).text()).includes("cwc open"));
 });
+test("signed up before: 5 euro off by itself, found by WhatsApp, full name or email, once per person", async () => {
+  await fresh(); const old = (t, n, ig, ph, st = "removed") => s.DB.prepare("INSERT INTO guests (token, code, event, name, ig, phone, status, ticket, price, created_at) VALUES (?1, ?1, 'OLDX', ?2, ?3, ?4, ?5, 'early', 10, 1)").bind(t.repeat(12), n, ig, ph, st).run();
+  await old("x1", "Paola Prima", "@paola.old", "+39 333 111 2223", "declined"); await old("x2", "Nicolò De Santis", "@nico.old", ""); await old("x3", "Solo", "@solo.old", "");
+  const join = async (mail, o) => { const b = browser(); await link(b, mail); const r = await b.call("/api/account/request", form({ ig: "", password: undefined, ...o })); assert.equal(r.ok, true, JSON.stringify(r)); return { b, t: r.token, x: await ticket(b, r.token) }; };
+  const paola = await join("paola@example.test", { name: "P. Prima", phone: "3331112223" }); assert.equal(paola.x.offer, 5);
+  assert.equal((await join("nico@example.test", { name: "nicolo de santis" })).x.offer, 5);
+  assert.equal((await join("solo@example.test", { name: "Solo" })).x.offer, 0); // one word is no full name
+  assert.equal((await join("new@example.test", { name: "Really New" })).x.offer, 0);
+  assert.equal((await join("twin@example.test", { name: "Paola Prima" })).x.offer, 0); // the same old guest a second time
+  // their place ended: the 5 euro goes along to the next try
+  await s.DB.prepare("UPDATE guests SET status = 'released' WHERE token = ?").bind(paola.t).run(); const again = await paola.b.call("/api/account/request", { rules: true }); assert.equal((await ticket(paola.b, again.token)).offer, 5);
+  // a price typed by hand is what they pay, and crew gets no 5 euro on top
+  await s.DB.prepare("UPDATE guests SET ticket = 'special', price = 8 WHERE token = ?").bind(again.token).run(); assert.equal((await ticket(paola.b, again.token)).offer, 0);
+  await s.DB.prepare("DELETE FROM guests WHERE event = 'OLDX'").run();
+});
+test("a new price counts for who signs up after it, the others keep theirs", async () => {
+  await fresh(); const go = async (m) => { const b = browser(); await link(b, m); const r = await b.call("/api/account/request", form({ name: "Test " + m, ig: "" })); return { b, t: r.token }; };
+  const a = await go("p1@example.test"), before = (await ticket(a.b, a.t)).price; await s.DB.prepare("UPDATE event SET price_early = 17.5, cap_early = NULL, price_normal = NULL, price_late = NULL").run();
+  const c = await go("p2@example.test"); assert.equal((await ticket(c.b, c.t)).price, 17.5); assert.equal((await ticket(a.b, a.t)).price, before); assert.notEqual(before, 17.5);
+});
+test("photos: only with the confirmed email, only of nights you had a ticket for", async () => {
+  await fresh(); await s.DB.prepare("INSERT INTO history (name, tag, closed_at, photos_url, photos_until) VALUES ('Night A', 'PHA', 2, 'https://photos.example/a', ?1), ('Night B', 'PHB', 1, 'https://photos.example/b', ?1), ('Night C', 'PHC', 1, 'https://photos.example/c', 5)").bind(Date.now() + 9e8).run();
+  const g = (t, ev, st) => s.DB.prepare("INSERT INTO guests (token, code, event, name, ig, status, created_at, email, email_verified_at) VALUES (?1, ?1, ?2, 'Foto Guest', '@foto', ?3, 1, 'foto@example.test', 1)").bind(t.repeat(12), ev, st).run(); await g("f1", "PHA", "in"); await g("f2", "PHB", "removed"); await g("f3", "PHC", "in");
+  const b = browser(); assert.equal((await b.call("/api/account/photos", {})).error, "login"); for (const x of [{ ig: "@foto" }, { name: "Foto Guest" }]) assert.equal((await b.call("/api/photos", x)).albums, undefined);
+  await link(b, "foto@example.test"); const r = await b.call("/api/account/photos", {}); assert.deepEqual([r.gone, r.albums.map((a) => a.title)], [true, ["Night A"]]);
+  const o = browser(); await link(o, "other@example.test"); assert.deepEqual((await o.call("/api/account/photos", {})).albums, []);
+  const go = await s.mf.dispatchFetch(O + "/photos", { redirect: "manual" }); assert.deepEqual([go.status, go.headers.get("location")], [302, "/#photos"]);
+});
+test("nobody can join the crew by themselves, and the ticket code is bold in the email", async () => {
+  await fresh(); const b = browser(), n = () => s.DB.prepare("SELECT COUNT(*) n FROM crew").first("n").catch(() => 0), was = await n(); const r = await b.call("/api/crew/signup", { name: "Sneaky One", ig: "@sneaky", user: "sneaky", password: "long password 1" }); assert.notEqual(r.ok, true); assert.equal(await n(), was);
+  assert.ok(!/Join the crew|signup/.test(await (await s.mf.dispatchFetch(O + "/crew")).text()));
+  const { ticketMail } = await import("../src/account.js"); assert.match(ticketMail("https://x.test", { token: "t", code: "PP-AB-12" }, "en", { name: "N", date: "1", doors: "2" }, "").html, /<strong[^>]*>PP-AB-12<\/strong>/);
+});

@@ -43,7 +43,7 @@ export async function boot({ vars = {}, port, human = true, sql = "", real, page
     dev: { stripCfConnectingIp: false, outboundService: { type: "fetcher", handler: outbound } } }] });
   const mf = new Miniflare(options());
   const { DB } = await mf.getBindings();
-  for (const file of ["tests/forms.schema.sql", ...(vars.ACCOUNTS ? ["migrations/0001_email_login.sql", "migrations/0002_account_profiles.sql"] : []), "migrations/0003_updates_list.sql", ...(vars.ACCOUNTS ? ["migrations/0004_one_click_login.sql", "migrations/0005_door_sessions.sql"] : [])]) for (const s of fs.readFileSync(path.join(ROOT, file), "utf8").replace(/--.*$/gm, "").split(";")) if (s.trim()) await DB.prepare(s).run();
+  for (const file of ["tests/forms.schema.sql", ...(vars.ACCOUNTS ? ["migrations/0001_email_login.sql", "migrations/0002_account_profiles.sql"] : []), "migrations/0003_updates_list.sql", "migrations/0006_offer_by_email.sql", ...(vars.ACCOUNTS ? ["migrations/0004_one_click_login.sql", "migrations/0005_door_sessions.sql"] : [])]) for (const s of fs.readFileSync(path.join(ROOT, file), "utf8").replace(/--.*$/gm, "").split(";")) if (s.trim()) await DB.prepare(s).run();
   for (const s of sql.split(";")) if (s.trim()) await DB.prepare(s).run();
   return { Response, reload: () => mf.setOptions(options()), mf, DB, google, logs, outside };
 }

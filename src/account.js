@@ -4,6 +4,7 @@
 // Off unless ACCOUNTS = "on". Nothing here may log an email address or a key.
 import { sendMail, mailReady } from "./mail.js";
 import { crewHash, same } from "./crew.js";
+import { giveOfferTo } from "./updates.js";
 import { T, PIC, DARK, sha, mac, over, human, out, no, normEmail, openEvent, poster, page, img, row, head, line, under, act, btn, big, when, esc, PAD, KEY } from "./updates.js";
 
 const MIN = 60e3, DAY = 864e5, STAY = 180 * DAY, LINK = 30 * MIN;
@@ -20,15 +21,15 @@ const W = {
   it: { link: "Conferma la tua email", newpw: "Scegli una nuova password", forgot: "Password dimenticata?", in: "Sei dentro", inl: (a, d) => `Paga ${a}${d ? ` entro il ${d}` : ""} per tenere il posto.`, pay: "Paga", free: "Il tuo posto è confermato.", go: "Ci sei", gol: "Mostra il biglietto all’ingresso, con un documento.", tick: "Apri il mio biglietto", code: "Il tuo codice" },
 };
 export const money = (n) => (Number(n) % 1 ? Number(n).toFixed(2).replace(".", ",") : Number(n)) + "€";
-function build(lang, { subject, word, link, button, pic, lines, art, foot = "" }) {
+function build(lang, { subject, word, link, button, pic, lines, art, foot = "", bold = "" }) {
   const l = lang === "it" ? "it" : "en", m = T[l], t = big(word);
   return { subject, text: `${[subject, ...lines].join("\n\n")}\n\n${button}: ${link}\n\nPerugiaParty\n`,
-    html: page(m, { title: esc(subject), pre: esc(lines[0] || subject), css: art ? "" : t.css, foot, stop: "", rows: [img("hero", `${esc(word)}. ${esc(button)}`, link), row((art ? "" : t.html) + (lines[0] ? head(esc(lines[0])) : "") + lines.slice(1).map((x) => under(line(esc(x)))).join("") + act(btn(link, esc(button))), DARK, PAD), img("night", m.p, new URL(link).origin + "/")] }),
+    html: page(m, { title: esc(subject), pre: esc(lines[0] || subject), css: art ? "" : t.css, foot, stop: "", rows: [img("hero", `${esc(word)}. ${esc(button)}`, link), row((art ? "" : t.html) + (lines[0] ? head(esc(lines[0])) : "") + lines.slice(1).map((x) => under(line(bold && x.endsWith(bold) ? esc(x.slice(0, -bold.length)) + `<strong style="color:#ffffff;font-weight:700">${esc(bold)}</strong>` : esc(x)))).join("") + act(btn(link, esc(button))), DARK, PAD), img("night", m.p, new URL(link).origin + "/")] }),
     pictures: [{ id: "hero", data: art || PIC.hero }, { id: "go", data: PIC[`btn_${pic}_${l}`] }, { id: "night", data: PIC["grid_" + l] }] };
 }
 export const linkMail = (s, key, lang, kind = "in") => { const w = W[lang] || W.en, t = kind === "pw" ? w.newpw : w.link; const h = kind === "pw" ? w.forgot : t; return build(lang, { subject: h, word: h, link: `${s}/#${kind}.${key}`, button: t, pic: kind === "pw" ? "newpw" : "confirm", lines: [], art: PIC.hero, foot: (T[lang] || T.en).f }); };
 export const inMail = (s, g, lang, e, pay, by) => { const w = W[lang] || W.en; return build(lang, { subject: `${w.in} · ${e.name}`, word: w.in, link: `${s}/#t.${g.token}`, button: pay > 0 ? w.pay : w.tick, pic: pay > 0 ? "pay" : "ticket", lines: [pay > 0 ? w.inl(money(pay), by) : w.free, `${e.name}, ${when(T[lang] || T.en, e)}`] }); };
-export const ticketMail = (s, g, lang, e, place) => { const w = W[lang] || W.en; return build(lang, { subject: `${w.go} · ${e.name}`, word: w.go, link: `${s}/#t.${g.token}`, button: w.tick, pic: "ticket", lines: [`${e.name}, ${when(T[lang] || T.en, e)}`, ...(place ? [place] : []), `${w.code}: ${g.code}`, w.gol] }); };
+export const ticketMail = (s, g, lang, e, place) => { const w = W[lang] || W.en; return build(lang, { subject: `${w.go} · ${e.name}`, word: w.go, link: `${s}/#t.${g.token}`, button: w.tick, pic: "ticket", lines: [`${e.name}, ${when(T[lang] || T.en, e)}`, ...(place ? [place] : []), `${w.code}: ${g.code}`, w.gol], bold: g.code }); };
 
 /* "You're in" and the ticket, to everyone who signed up with their email. Each one is claimed first, so nobody gets it twice */
 export async function statusMails(env, { getEvent, payableNow }) {
@@ -92,6 +93,7 @@ export async function apiAccount(req, env, action, H) {
     return withCookie(out({ ok: true }), "", 0);
   }
   if (!s) return no("login", 401);
+  if (action === "photos") return out(await H.photosOf(env, s.email));
   if (action === "request") return request(env, b, s, H);
   if (action === "password") return password(env, b, s);
   if (action === "photo") {
@@ -227,7 +229,7 @@ async function request(env, b, s, H) {
   }
   if (!r.meta.changes) { const again = await env.DB.prepare(`SELECT token FROM guests WHERE event = ? AND email = ? AND status IN ${ACTIVE} LIMIT 1`).bind(ev.tag, s.email).first(); return again ? out({ ok: true, token: again.token }) : ig ? say(...taken) : say("That didn’t work. Try again.", "Non ha funzionato. Riprova."); }
   await H.upsertPerson(env, ig, name, phone);
-  await H.giveOffer(env, ig, ev.tag).catch(() => {});
+  await giveOfferTo(env, { ig, email: s.email, phone, name }, ev.tag, token).catch((e) => console.error("offer:", e.message)); // 5 euro off for who signed up before
   if (b.guest === true && !a) { // no account: this browser is logged out again, their email still opens the ticket
     await env.DB.prepare("DELETE FROM auth_sessions WHERE token_hash = ?").bind(s.hash).run();
     return withCookie(out({ ok: true, token, guest: true }), "", 0);

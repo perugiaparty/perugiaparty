@@ -96,7 +96,7 @@
     all('[data-act="home"]').forEach(function (b) { b.closest(".rc").remove(); });
     all("[data-act]").forEach(function (b) { b.removeAttribute("data-mm"); });
     if ((!ev.pr_on || pr.state === "ok" || pr.state === "no" || tk.status !== "paid") && q("[data-brc]")) q("[data-brc]").remove();
-    if ((guest || !me.account || me.account.pw) && q("[data-setpw]")) q("[data-setpw]").remove();
+    if ((guest || !me.account || me.account.pw) && q("[data-setpw]")) q("[data-setpw]").remove(); else if (q("[data-setpw]") && q(".rc.tk")) q(".rc.tk").before(q("[data-setpw]")); // above the QR code (Matt, 25 Dec 2026)
     if (pr.state === "ok") { var h = document.createElement("div"); h.innerHTML = ppSteps[ppNames.prpay](); var c = q(".u", h).closest(".rc"); q(".rc.tk").after(c); Promise.resolve().then(function () { prCard(c, pr); }); }
   }
   var acts = {
@@ -111,7 +111,23 @@
   function load() { if (!tok) { tk = null; return Promise.resolve(); } return api("/api/ticket?t=" + tok).then(function (d) { if (!d.error) { tk = d; } else if (d.error !== "network") tk = null; ctas(); }); }
   function who(d) { if (d.error) return; me = d; tok = d.token || (guest ? tok : null); B.classList.toggle("in", !!(me.in && me.account)); photo(); }
   function photo() { if (!me.account) return; var c = (me.account.name[0] || "").toUpperCase().replace(/[<&]/g, ""); if (me.photo) ppAv("data:image/jpeg;base64," + me.photo); else ppAv(ppLetter(c)); }
+  /* photos: opened from /photos, only with the confirmed email. It remembers that across the email link, for half an hour */
+  var ONCE = "pp_photos", ptok = "";
+  function want(on) { try { if (on === undefined) return Date.now() - Number(localStorage.getItem(ONCE) || 0) < 18e5; if (on) localStorage.setItem(ONCE, Date.now()); else localStorage.removeItem(ONCE); } catch (e) {} return false; }
+  ppNames.photos = ppSteps.length; ppSteps.push(function () { return '<button class="cls" type="button" data-close aria-label="Close">×</button><h2 tabindex="-1"></h2><p class="lead"></p><div data-albums></div>'; });
+  function photos() {
+    return go("photos", function () { set(q("h2"), say("Your photos", "Le tue foto")); var l = q(".lead"); set(l, say("One moment…", "Un attimo…"));
+      api(ptok ? "/api/photos" : "/api/account/photos", ptok ? { t: ptok } : {}).then(function (d) {
+        if (at !== "photos") return; want(false); if (d.error === "login") return photoMail();
+        var A = d.albums || [], box = q("[data-albums]"); set(l, A.length ? say("Thanks for coming.", "Grazie di essere venuto.") : d.error === "network" ? say("That didn’t work. Try again in a minute.", "Non ha funzionato. Riprova tra un minuto.") : d.gone ? say("These photos were online for 7 days and are gone now.", "Le foto sono state online 7 giorni e ora non ci sono più.") : say("No photos yet. They come here after your event.", "Ancora nessuna foto. Arrivano qui dopo il tuo evento."));
+        A.forEach(function (a) { if (!/^https:\/\//.test(a.url)) return; var c = document.createElement("div"), p = document.createElement("p"), b = document.createElement("a"), t = document.createElement("p"); c.className = "rc c"; t.className = "rh"; t.textContent = a.title; c.append(t); if (a.until) { p.textContent = say("Online until ", "Online fino al ") + new Date(a.until).toLocaleDateString(loc(), { weekday: "long", day: "numeric", month: "long", timeZone: "Europe/Rome" }); c.append(p); } b.className = "btn"; b.href = a.url; b.target = "_blank"; b.rel = "noopener"; b.textContent = say("See the photos", "Guarda le foto"); c.append(b); box.append(c); });
+      }); });
+  }
+  function photoMail() { want(true); ptok = ""; return go("mail", function () { set(q("h2"), say("Photos", "Foto")); var p = q(".pg5"); if (p) p.remove(); var l = q(".lead") || document.createElement("p"); l.className = "lead"; set(l, say("Use the email you signed up with.", "Usa l’email con cui ti sei iscritto.")); q("h2").after(l); }); }
+  function openPhotos() { return ptok || me.in ? photos() : photoMail(); }
+  Q.addEventListener("close", function () { if (at !== "mailcode") want(false); });
   function next(open) { // after logging in, or on Sign up
+    if (me.in && want()) return photos();
     if (tk && tok) return screen(open);
     if (me.in && me.account) return go("again");
     if (me.in) return go("details");
@@ -226,29 +242,31 @@
     if (at === "again" && d.show) { stop(e); return send(b, { rules: true }); }
     if (at === "mismatch" && d.show) { stop(e); return go("mail"); }
     if (d.bring !== undefined) { stop(e); return wait(b, api("/api/pr/ask", { token: tok, bring: "", who: "", lang: it() ? "it" : "en" })).then(function (r) { if (r.error) { var pm = q(".pmsg"); if (pm) set(pm, (WORDS[r.error] || [r.error, r.error])[it() ? 1 : 0]); return; } return load().then(function () { go("prask", mine); }); }); }
-    if (d.savepw !== undefined) { stop(e); if (!ppTwice()) { fail(say("The two passwords are not the same.", "Le due password non sono uguali.")); return $("f-pw2").focus(); } return wait(b, api("/api/account/password", { password: $("f-pw").value, lang: it() ? "it" : "en" })).then(function (r) { if (r.error) return fail(r.error); me.account.pw = true; ppSaved(); }); }
+    if (d.savepw !== undefined) { stop(e); if (!ppTwice()) { fail(say("The two passwords are not the same.", "Le due password non sono uguali.")); return $("f-pw2").focus(); } return wait(b, api("/api/account/password", { password: $("f-pw").value, lang: it() ? "it" : "en" })).then(function (r) { if (r.error) return fail(r.error); me.account.pw = true; ppSaved(); var c = q("[data-setpw]"); setTimeout(function () { if (c) c.remove(); }, 3000); }); // they see "Password saved", then the block goes
+      }
     if (d.show === "pr") { stop(e); return go("pr"); }
     if ((at === "pr" || at === "prask") && (b.classList.contains("cls") || d.back !== undefined)) { stop(e); return screen(); }
     if (at === "pr" && d.mk !== undefined) { stop(e); var n = q("[data-pk][aria-pressed=true]"); if (!n) return fail(say("Pick a number.", "Scegli un numero.")); return wait(b, api("/api/pr/ask", { token: tok, bring: n.textContent, who: "", lang: it() ? "it" : "en" })).then(function (r) { if (r.error) return fail(r.error); load().then(function () { go("prask", mine); }); }); }
   }, true);
-  new MutationObserver(function () { setTimeout(function () { home(); if (Q.open && at) (tk && tok && !/^(mail|mailcode|details|newpw|again|pr|prask|mismatch)$/.test(at) ? screen() : go(at)); profile(); }, 60); }).observe(B, { attributes: true, attributeFilter: ["data-l"] });
+  new MutationObserver(function () { setTimeout(function () { home(); if (Q.open && at) (tk && tok && !/^(mail|mailcode|details|newpw|again|pr|prask|mismatch|photos)$/.test(at) ? screen() : at === "photos" ? photos() : go(at)); profile(); }, 60); }).observe(B, { attributes: true, attributeFilter: ["data-l"] });
   addEventListener("keydown", function (e) { if (e.key === "Enter" && /^f-(mail|pw2?)$/.test(e.target.id)) { e.preventDefault(); (q("[data-savepw]") || q(".btn")).click(); } });
   window.ppSavePhoto = function (url) { var j = url.split(",")[1] || ""; return api("/api/account/photo", { jpeg: j }).then(function (r) { if (!r.error) me.photo = j; }); };
 
   /* approved, paid or checked in while the page is open: the screen changes by itself */
-  setInterval(function () { if (!tok || document.hidden || busy) return; var s = tk && tk.status + (tk.pr ? tk.pr.state + tk.pr.counted : ""); load().then(function () { if (!tk || s === tk.status + (tk.pr ? tk.pr.state + tk.pr.counted : "")) return; if (Q.open && !/^(pr|prask|mail|mailcode|newpw)$/.test(at)) screen(); if ($("prof").open) profile(); }); }, 5000);
+  setInterval(function () { if (!tok || document.hidden || busy) return; var s = tk && tk.status + (tk.pr ? tk.pr.state + tk.pr.counted : ""); load().then(function () { if (!tk || s === tk.status + (tk.pr ? tk.pr.state + tk.pr.counted : "")) return; if (Q.open && !/^(pr|prask|mail|mailcode|newpw|photos)$/.test(at)) screen(); if ($("prof").open) profile(); }); }, 5000);
 
   function begin() {
     var h = location.hash, k = (/^#(?:in|pw)\.([0-9a-f]{64})$/.exec(h) || [])[1], t = (/^#t\.([a-z0-9]+)$/i.exec(h) || [])[1];
     var c = (/^#confirm\.([0-9a-f]{64})$/.exec(h) || [])[1];
-    if (k || t || c) history.replaceState(null, "", location.pathname + location.search);
+    var ph = /^#photos(?:\.([a-z0-9]{24}))?$/.exec(h); if (ph) { want(true); ptok = ph[1] || ""; }
+    if (k || t || c || ph) history.replaceState(null, "", location.pathname + location.search);
     api("/api/event").then(function (d) { ev = d.error ? {} : d; home(); return k ? api("/api/account/confirm", { k: k }) : api("/api/account/me"); }).then(function (d) {
       if (k && d.error) return api("/api/account/me").then(function (m) { who(m); return load().then(function () { if (m.in) next(); else go("mismatch"); }); });
       who(d); if (t && t !== tok) { tok = t; guest = !me.account; }
-      return load().then(function () { if (c) return api("/api/updates/confirm", { k: c }).then(function (d) { if (d.ok && ev.requests_open) next(); else if (d.ok || d.error === "link") ppListed(!!d.ok); }); if (k && h.slice(0, 4) === "#pw." && me.account) go("newpw"); else if (k || (t && tk)) next(); else if (location.hash === "#request" && ev.requests_open) next(); });
+      return load().then(function () { if (c) return api("/api/updates/confirm", { k: c }).then(function (d) { if (d.ok && ev.requests_open) next(); else if (d.ok || d.error === "link") ppListed(!!d.ok); }); if (k && h.slice(0, 4) === "#pw." && me.account) go("newpw"); else if (k || (t && tk)) next(); else if (ph) openPhotos(); else if (location.hash === "#request" && ev.requests_open) next(); });
     });
   }
   // the link from an email, opened in a tab that already shows the site
-  addEventListener("hashchange", function () { if (/^#(in|pw|t|confirm)\./.test(location.hash)) location.reload(); });
+  addEventListener("hashchange", function () { if (/^#((in|pw|t|confirm)\.|photos)/.test(location.hash)) location.reload(); });
   if (document.readyState === "complete") begin(); else addEventListener("load", begin);
 })();
