@@ -110,14 +110,21 @@ async function pushToCrew(env, ev, ids, message) {
   return sent;
 }
 // announcements (from /crew or the admin panel) go out with the minute tick
+// DJ and Barista: they get the messages meant for them and nothing else (no guests, no tasks, no money)
+const SMALL = { dj: "For the DJ: ", barista: "For the bar: " };
+const smallRole = (p) => Number(p.lead) === 1 || Number(p.pr_mgr) === 1 ? "" : SMALL[String(p.role || "").trim().toLowerCase()] ? String(p.role).trim().toLowerCase() : "";
+const forRole = (body) => Object.keys(SMALL).find((k) => String(body).startsWith(SMALL[k])) || "";
+const onNight = async (env, tag) => (await env.DB.prepare("SELECT c.id, c.lead, c.pr_mgr, p.role FROM crew c JOIN crew_party p ON p.crew_id = c.id WHERE p.event = ?").bind(tag).all()).results || [];
+const noTag = (body) => { const r = forRole(body); return r ? String(body).slice(SMALL[r].length) : String(body); };
+
 export async function crewNewsPush(env, ev) {
   if (!ev || !ev.tag) return;
   const rows = (await env.DB.prepare("SELECT * FROM crew_news WHERE event = ? AND COALESCE(pushed, 1) = 0 LIMIT 5").bind(ev.tag).all()).results || [];
   for (const n of rows) {
     const r = await env.DB.prepare("UPDATE crew_news SET pushed = 1 WHERE id = ? AND pushed = 0").bind(n.id).run();
     if (!r.meta || !r.meta.changes) continue;
-    const ids = ((await env.DB.prepare("SELECT crew_id FROM crew_party WHERE event = ?").bind(ev.tag).all()).results || []).map((x) => x.crew_id).filter((id) => id !== n.crew_id);
-    await pushToCrew(env, ev, ids, { title: `📣 ${n.author || "Matt"}`, body: String(n.body).slice(0, 180), tag: "crew-news-" + n.id });
+    const only = forRole(n.body), ids = (await onNight(env, ev.tag)).filter((x) => x.id !== n.crew_id && (!only || smallRole(x) === only)).map((x) => x.id);
+    await pushToCrew(env, ev, ids, { title: String(n.author || "Matt"), body: noTag(n.body).slice(0, 180), tag: "crew-news-" + n.id });
   }
 }
 const dueOk = (d) => /^\d{4}-\d{2}-\d{2}$/.test(String(d || "")) ? String(d) : null;
@@ -179,8 +186,35 @@ async function bilancio(env, ev) {
   };
 }
 
+// who signed up, for the crew on the night: name, Instagram, where they are, what they pay and who they brought.
+// Never phone numbers, codes, links or notes. "id" is only a number in this list.
+async function guestRows(env, tag) {
+  const [g, p, m] = await Promise.all([
+    env.DB.prepare("SELECT name, ig, status, price, ticket, is_returning, invited_by, created_at, approved_at, paid_at, in_at FROM guests WHERE event = ? AND status IN ('requested','waitlist','approved','paid','in') ORDER BY created_at, token").bind(tag).all(),
+    env.DB.prepare("SELECT ig FROM people WHERE came_before = 1").all().catch(() => ({ results: [] })),
+    env.DB.prepare("SELECT ig FROM pr WHERE event = ? AND status = 'ok'").bind(tag).all().catch(() => ({ results: [] })),
+  ]);
+  const key = (x) => String(x || "").trim().toLowerCase().replace(/^@/, ""), old = new Set((p.results || []).map((x) => key(x.ig))), pr = new Set((m.results || []).map((x) => key(x.ig))), kids = new Map();
+  const rows = g.results || [];
+  for (const x of rows) { const k = key(x.invited_by); if (k) kids.set(k, [...(kids.get(k) || []), { n: x.name, st: x.status }]); }
+  return rows.map((x, i) => { const k = key(x.ig); return { id: String(i + 1), n: x.name, ig: k ? "@" + k : "", st: x.status, price: Number(x.price) || 0, crew: x.ticket === "crew", old: Number(x.is_returning) === 1 || (!!k && old.has(k)), pr: !!k && pr.has(k), at: Number({ in: x.in_at, paid: x.paid_at, approved: x.approved_at }[x.status]) || Number(x.created_at) || 0, brought: (k && kids.get(k)) || [] }; });
+}
+// emergencies: only these words, so nobody can send anything else to every phone
+const SOS = ["Fight", "Someone is sick", "Police are here", "Guest feels unsafe", "Help at the bar", "Broken glass"], SOS_AT = ["Door", "Bar", "Inside", "Outside"];
+
+// one tap to one role: [text, role]
+const ASK = [["Music down", "dj"], ["Music up", "dj"], ["Ice please", "barista"], ["Last round", "barista"]];
+
 async function state(env, ev, me) {
-  const tag = ev.tag;
+  const tag = ev.tag, small = smallRole(me);
+  if (small) {
+    const rows = (await env.DB.prepare("SELECT id, body, author, crew_id, created_at FROM crew_news WHERE event = ? ORDER BY created_at DESC LIMIT 60").bind(tag).all()).results || [];
+    return {
+      event: { name: ev.name || "", date: ev.date_label || "" }, small,
+      me: { id: me.id, name: me.name, lead: false, pr_mgr: false, role: me.role || "" },
+      news: rows.filter((n) => { const r = forRole(n.body); return !r || r === small; }).slice(0, 30).map((n) => ({ ...n, body: noTag(n.body) })),
+    };
+  }
   const [crew, spends, needs, st, news, note, shifts, risks, decisions, retro, plans, pjobs] = await Promise.all([
     env.DB.prepare("SELECT c.id, c.name, c.lead, c.pr_mgr, p.role, p.going, p.arrive, p.here_at FROM crew c JOIN crew_party p ON p.crew_id = c.id WHERE p.event = ? ORDER BY c.lead DESC, c.name").bind(tag).all(),
     env.DB.prepare("SELECT id, item, amount, cat, shop, repaid, repaid_at, created_at FROM crew_spend WHERE event = ? AND crew_id = ? ORDER BY created_at DESC").bind(tag, me.id).all(),
@@ -214,6 +248,10 @@ async function state(env, ev, me) {
     plans: (plans.results || []).map((p) => ({ ...p, jobs: (pjobs.results || []).filter((j) => j.plan_id === p.id) })),
     attendance: { requested: a.requested || 0, approved: a.approved || 0, paid: a.paid || 0, inside: a.inside || 0, crew_tickets: a.crew_tickets || 0 },
   };
+  // what was only for the DJ or the bar stays out of everybody else's messages
+  out.news = out.news.filter((n) => !forRole(n.body));
+  out.asks = ASK.map(([t, r]) => ({ t, on: out.crew.some((x) => x.id !== me.id && smallRole(x) === r) }));
+  out.guests = await guestRows(env, tag);
   if (Number(me.lead) === 1) out.bilancio = await bilancio(env, ev);
   if (Number(me.lead) === 1 || Number(me.pr_mgr) === 1) out.pr = await prBoard(env, ev);
   return out;
@@ -222,7 +260,7 @@ async function state(env, ev, me) {
 export async function apiCrew(req, env, action, { getEvent, json }) {
   let body; try { body = await req.json(); } catch { return json({ error: "Bad request" }, 400); }
   const ev = await getEvent(env);
-  if (!ev || !ev.tag) return json({ error: "There is no party set up right now." }, 403);
+  if (!ev || !ev.tag) return json({ error: "There is no event set up right now." }, 403);
 
   if (action === "signup") {
     const name = clean(body.name, 60), ig = normIg(clean(body.ig, 60)), user = clean(body.user, 40).toLowerCase().replace(/^@+/, "");
@@ -275,7 +313,19 @@ export async function apiCrew(req, env, action, { getEvent, json }) {
   const id = Number(body.id) || 0;
   const ok = async () => json(await state(env, ev, (await onCrew(env, me.id, tag)) || me));
 
+  if (smallRole(me) && !["state", "logout", "push"].includes(action)) return json({ error: "Your role only gets messages." }, 403);
+
   switch (action) {
+    case "ask": {
+      const a = Number.isInteger(body.what) ? ASK[body.what] : null;
+      if (!a) return json({ error: "Pick one of the buttons." }, 400);
+      const ids = (await onNight(env, tag)).filter((x) => x.id !== me.id && smallRole(x) === a[1]).map((x) => x.id);
+      if (!ids.length) return json({ error: `Nobody has the ${a[1] === "dj" ? "DJ" : "Barista"} role for this event.` }, 409);
+      const text = SMALL[a[1]] + a[0];
+      const r = await env.DB.prepare("INSERT INTO crew_news (event, body, author, crew_id, created_at, pushed) SELECT ?, ?, ?, ?, ?, 1 WHERE NOT EXISTS (SELECT 1 FROM crew_news WHERE event = ? AND body = ? AND created_at > ?)").bind(tag, text, me.name, me.id, now, tag, text, now - 20000).run();
+      if (r.meta && r.meta.changes) await pushToCrew(env, ev, ids, { title: a[0], body: "From " + String(me.name || "").split(" ")[0], tag: "crew-ask-" + now }).catch(() => {});
+      return ok();
+    }
     case "state":
       return ok();
     case "logout":
@@ -389,6 +439,18 @@ export async function apiCrew(req, env, action, { getEvent, json }) {
       const text = String(body.body ?? "").replace(/\u0000/g, "").slice(0, 20000);
       await env.DB.prepare("INSERT INTO crew_note (crew_id, body, updated_at) VALUES (?, ?, ?) ON CONFLICT(crew_id) DO UPDATE SET body = excluded.body, updated_at = excluded.updated_at").bind(me.id, text, now).run();
       return json({ ok: true, at: now });
+    }
+    case "sos": {
+      const what = SOS[body.what], where = SOS_AT[body.where];
+      if (!Number.isInteger(body.what) || !Number.isInteger(body.where) || !what || !where) return json({ error: "Pick one of the buttons." }, 400);
+      const text = `Emergency: ${what}, ${where.toLowerCase()}`;
+      // the same one twice within 20 seconds is a double tap: one statement, so two taps at the same moment still send one
+      const r = await env.DB.prepare("INSERT INTO crew_news (event, body, author, crew_id, created_at, pushed) SELECT ?, ?, ?, ?, ?, 1 WHERE NOT EXISTS (SELECT 1 FROM crew_news WHERE event = ? AND body = ? AND created_at > ?)").bind(tag, text, me.name, me.id, now, tag, text, now - 20000).run();
+      if (r.meta && r.meta.changes) {
+        const ids = ((await env.DB.prepare("SELECT crew_id FROM crew_party WHERE event = ?").bind(tag).all()).results || []).map((x) => x.crew_id).filter((x) => x !== me.id);
+        await pushToCrew(env, ev, ids, { title: `${what}, ${where.toLowerCase()}`, body: "From " + String(me.name || "").split(" ")[0], tag: "crew-sos-" + now }).catch(() => {});
+      }
+      return ok();
     }
     case "news_add": {
       if (!lead) return json({ error: "Only a lead can post announcements." }, 403);
