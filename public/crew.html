@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Crew · PerugiaParty</title>
 <meta name="robots" content="noindex, nofollow">
-<meta name="theme-color" content="#0e0c0b">
+<meta name="theme-color" content="#090909">
 <link rel="icon" type="image/png" sizes="48x48" href="/favicon-v2.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="manifest" href="/manifest.webmanifest?crew=1">
@@ -227,17 +227,90 @@ textarea{font:inherit;resize:vertical;line-height:1.5}
 .prdel button{font-size:12.5px;padding:7px 12px}
 .pradd{display:grid;grid-template-columns:1fr 1fr auto;gap:8px;margin-top:10px}
 @media (max-width:520px){.pradd{grid-template-columns:1fr 1fr}.pradd button{grid-column:1/-1}}
+
+/* 25 December 2026: the look of the new website */
+@font-face{font-family:SyneP;font-weight:400 800;font-display:swap;src:url(/home/68b623f0e45b.woff2) format("woff2")}
+@font-face{font-family:AntonP;font-weight:400;font-display:swap;src:url(/home/d0fa07ff63dd.woff2) format("woff2")}
+:root{--bg:#090909;--card:#171717;--card2:#262626;--hair:#303030;--red:#b90000;--txt:#fff;--soft:#c9c9c9;--dim:#a3a3a3;--f-body:SyneP,system-ui,sans-serif;--f-mono:SyneP,system-ui,sans-serif;--f-display:AntonP,Impact,sans-serif}
+body,input,button,select,textarea,.kpi b,.tk-bal b,.st b,.row .amt{font-variant-numeric:lining-nums}
+.brand img.wm{height:44px}.brand{gap:14px}.brand b{font-weight:600;font-size:20px}.brand span{font-size:15px;letter-spacing:0;text-transform:none;color:var(--soft)}
+.icon{width:auto;height:44px;border:0;border-radius:0;background:none;color:var(--soft);font:500 16px var(--f-body);padding:0;text-decoration:underline;text-underline-offset:5px;text-decoration-thickness:1px}
+.login{gap:12px}.login .logo{width:150px;margin-bottom:26px}.login h1{font:400 44px/1 var(--f-display);text-transform:uppercase;letter-spacing:0;margin-bottom:18px}
+input,select,textarea,.login input,.manual input{border-radius:14px;border:1px solid #6b6b6b}
+.big,.big-btn{border-radius:4px;font:400 20px var(--f-display);text-transform:uppercase;letter-spacing:.02em;min-height:56px;transition:background .25s,color .25s}
+@media(hover:hover){.big:hover,.big-btn:hover{background:#fff;color:#111}}
+:focus-visible{outline:2px solid #fff;outline-offset:3px}
+
+.app{max-width:900px}body>.app:first-child{padding-bottom:0}#vw{padding-top:0}
+.bar{padding:10px 0 22px}
+.mono,.here,.blk,.kpi small,.pill,.saved,.news small,.acts .lbl,.sw small,.prsum span,.prask2 .sub,.prrow .sub,.prtag,.prkid em,.tk-bal small,.shift .t{font-family:var(--f-body);letter-spacing:0;text-transform:none;font-size:15px}
+h2{font:400 clamp(38px,9vw,54px)/1.05 var(--f-display);text-transform:uppercase;letter-spacing:0}
+h3{font:500 20px/1.2 var(--f-body);letter-spacing:0;text-transform:none;color:#fff}
+.lead,.notif p,.row .main span,.item .main span,.tk-row .main span,.risk span,.shift .main span,.linkbtn,.empty,.err{font-size:16px}
+.lead b{font-weight:600}
+.card,.addbox,.tk-sheet,.prask2,.prrow,.notif,.news{border-radius:20px;border:0;padding:16px 20px}
+.prrow{padding:0}.addbox{border:1px solid #6b6b6b}
+.nums{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:0 0 20px}
+.nums div{background:var(--red);border-radius:16px;padding:16px}.nums b{display:block;font:500 34px/1 var(--f-body)}.nums span{display:block;margin-top:8px;font-size:15px}
+.nums i{display:block;height:3px;border-radius:9px;background:#ffffff45;margin-top:12px;overflow:hidden}.nums i u{display:block;height:100%;background:#fff}
+.kpi b,.prsum b{font:500 30px/1.1 var(--f-body)}.prsum div{border:0}
+.meter i,.prbar i{background:#fff}.meter{background:#ffffff30}
+.news{background:#fff;color:#111}.news small{color:#555}.news p{font-size:18px}.news .x{color:#555}
+.chip,.seg button,.btn2,.plus,.ghost,.tk-cats span,.prask2 button{border:0;font-weight:500;font-size:16px;min-height:44px}
+.chip{background:var(--card);padding:0 16px}.chip.on,.seg button.on{background:#fff;color:#111}
+.btn2,.plus,.ghost{background:var(--card2);color:#fff;border-radius:4px;padding:0 16px}
+.btn2.go,.btn2.red{background:var(--red)}
+.plus,.linkbtn{background:none;padding:0;text-decoration:underline;text-underline-offset:5px;text-decoration-thickness:1px;color:#fff}.linkbtn{min-height:44px}.linkbtn b{font-weight:500}
+.plus.off{background:none;color:var(--soft)}
+.notif .plus{background:var(--red);text-decoration:none;padding:0 18px}
+.yes{background:var(--red);border-radius:4px;font-weight:600}
+.pill{background:none;padding:0;color:var(--soft)}.pill.ok{background:none;color:#7fd6a0}.pill.due{background:none;color:#ffd28a}.blk{background:var(--red);font-size:13px}
+.due.late,.ghost.bad,.err{color:#ffb3ad}
+.item .main b,.row .main b,.tk-row .main b,.shop{font-weight:500;font-size:17px}
+.item{min-height:60px}.x{min-width:44px;min-height:44px}
+.tk-bal{background:var(--red);border-radius:20px}.tk-bal b{font-weight:500}
+.tk-amt,.tk-amt input{font-weight:500}
+.tk-cats span{display:inline-grid;place-items:center;padding:0 16px;background:var(--card2)}
+.prtag{background:none;color:var(--soft);padding:0}.prtag.ok{background:none;color:#7fd6a0}.prtag.go{background:none;color:#ffd28a}
+.tabs{background:#090909f2;border-top:1px solid var(--hair)}.tabs button{font-size:16px;font-weight:500;color:var(--soft);min-height:48px;justify-content:center;border-radius:0;border-bottom:3px solid transparent}.tabs button svg{display:none}
+.tabs button[aria-selected="true"]{background:none;border-color:var(--red)}
+.toast{background:#fff;color:#111;border-radius:14px;font-size:16px;font-weight:500}
+.it.b .dot{border-color:var(--red)}.dot.mine{border-color:#fff;color:#fff}.shift.me .t{color:#fff}
+@media(max-width:520px){.nums{gap:8px}.nums div{padding:13px 11px}.nums b{font-size:27px}.nums span{font-size:14px}}
+@media(prefers-reduced-motion:no-preference){.fx>*{animation:fxi .4s cubic-bezier(.2,.8,.2,1)}@keyframes fxi{from{opacity:0;transform:translateY(10px)}}.nums i u{animation:grow .7s cubic-bezier(.2,.8,.2,1);transform-origin:left}@keyframes grow{from{transform:scaleX(0)}}}
+@media(min-width:760px){.tabs{position:static;border:0;background:none;padding:0;backdrop-filter:none}.tabs div{max-width:900px;padding:0 16px;display:flex;gap:28px}.tabs button{padding:0}.app{padding-bottom:0}#vw{padding-top:22px;padding-bottom:60px}.toast{bottom:28px}}
+h3{margin:0 0 6px}.card{margin-bottom:12px;padding:20px}.mu{color:var(--soft);font-size:16px;margin:0}.mu a{color:#fff;text-underline-offset:4px}
+.bar{padding:18px 0 22px}.brand img.wm{height:52px}.brand b{font-weight:500;font-size:clamp(24px,6.4vw,34px)}.brand span{font-size:16px}
+.emg{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:14px 0}.emg button{min-height:64px;border:0;border-radius:10px;background:var(--red);color:#fff;font:600 17px/1.25 var(--f-body);padding:8px;cursor:pointer;transition:background .25s,color .25s}
+.msg{background:#fff;color:#111}.msg h3,.msg p{color:#111}.msg p{font-size:18px;margin:4px 0 0;overflow-wrap:anywhere;white-space:pre-wrap}.msg .mu{color:#555;font-size:16px}
+.got,.notif .plus{margin-top:14px;min-height:48px;padding:0 24px;border:0;border-radius:4px;background:var(--red);color:#fff;font:500 17px var(--f-body);cursor:pointer}.notif{margin:0 0 12px;padding:18px 20px}.notif .plus{margin:0}.notif p{font-size:17px;color:#fff}.notif b{display:inline;font-weight:600}
+.bang{display:inline-grid;place-items:center;width:22px;height:22px;margin-left:8px;border-radius:50%;background:#e01212;color:#fff;font:700 14px/1 var(--f-body);font-style:normal;vertical-align:2px}
+.nums{margin:0 0 12px;gap:12px}.nums div{border-radius:20px;padding:18px}.nums b{font-size:42px}.nums span{font-size:16px}
+#cq{background:#090909;margin-top:8px}.fr{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:13px 0;border-top:1px solid var(--hair)}#cr .fr:first-child{border:0;margin-top:6px}.fr b{display:block;font-weight:500;font-size:17px}.fr span{color:var(--soft)}.fr em{font-style:normal}.ok{color:#7fd6a0}.due{color:#ffb3ad}
+.pt{display:flex;justify-content:space-between;align-items:center;min-height:44px}.pt h3{margin:0}.qt{border:0;background:none;padding:0;min-height:44px;color:#fff;font:500 16px var(--f-body);cursor:pointer}.qt:hover{text-decoration:underline;text-underline-offset:5px}
+.uh,.ub{display:grid;grid-template-columns:minmax(0,1fr) 120px 110px 120px 150px;gap:0 14px;align-items:center;width:100%;text-align:left}.uh{color:var(--soft);font-size:15px;padding:4px 26px 8px 0;box-sizing:border-box}.uh span:last-child,.ub em{text-align:right}
+.ur{border-top:1px solid var(--hair)}.ub{position:relative;border:0;background:none;color:#d6d6d6;font:400 16px/1.35 var(--f-body);padding:13px 26px 13px 0;cursor:pointer}.ub b{display:block;color:#fff;font-weight:500;font-size:17px}.ub i:not(.bang){font-style:normal;color:var(--soft)}.ub em{font-style:normal}.ub .ok{color:#7fd6a0}.ub .due{color:#ffb3ad}
+.ub::after,.mi>button::after{content:"";position:absolute;right:4px;top:50%;width:8px;height:8px;margin-top:-7px;border:solid #fff;border-width:0 1.5px 1.5px 0;transform:rotate(45deg);transition:transform .3s}.ur.on .ub::after,.mi.on>button::after{transform:translateY(4px) rotate(225deg)}
+.iv{background:#090909;border-radius:10px;padding:4px 18px;margin:0 0 14px}.iv p{display:flex;justify-content:space-between;gap:14px;margin:0;padding:11px 0;font-size:16px}.iv p+p{border-top:1px solid var(--hair)}.iv span:last-child{color:var(--soft)}
+.mi{border-top:1px solid var(--hair)}.mor h3+.mi{border:0}.mi>button{position:relative;width:100%;display:block;text-align:left;border:0;background:none;color:#fff;padding:14px 30px 14px 0;font:400 16px/1.35 var(--f-body);cursor:pointer}.mi>button b{display:block;font-weight:500;font-size:17px}.mi>button span{color:var(--soft)}
+.mv{padding:4px 0 18px}.mv h2,.mv .notif{display:none}.mv .card,.mv .prask2,.mv .prrow,.mv .tk-sheet,.mv .addbox,.mv .tk-bal.zero{background:#090909}.mv .nums{display:none}.mv .chips{margin-inline:0;padding-inline:0;flex-wrap:wrap}.mv h3{font-size:17px;margin:14px 0 8px}
+@media(hover:hover){.emg button:hover,.got:hover,.notif .plus:hover{background:#fff;color:#111}.msg .got:hover{background:#111;color:#fff}}
+@media(prefers-reduced-motion:no-preference){.iv,.mv{animation:fxi .35s ease-out}}
+@media(max-width:759px){.emg{grid-template-columns:1fr 1fr}.nums{grid-template-columns:1fr 1fr}.uh{display:none}.ub{grid-template-columns:auto auto 1fr auto;gap:0 14px}.ub .n{grid-column:1/4}.ub em{grid-column:4;grid-row:1}.ub span:empty{display:none}.notif{flex-wrap:wrap}.notif p{flex:1 1 200px}}
+body{font-variant-numeric:lining-nums}.emg:has([data-sosat]){grid-template-columns:repeat(4,1fr)}
+@media(max-width:759px){.emg:has([data-sosat]){grid-template-columns:1fr 1fr}}
+.asks{margin-bottom:0}.asks button{background:#090909;min-height:56px}@media(min-width:760px){.asks{grid-template-columns:repeat(4,1fr)}}
 </style>
 </head>
 <body class="auth">
 <div class="app">
   <div class="bar">
-    <div class="brand"><img class="wm" src="/brand/wordmark-5.png" alt="PerugiaParty"><div><b id="evname">Crew</b><span class="mono" id="evsub">PerugiaParty</span></div></div>
-    <button class="icon hide" id="lockbtn" type="button" aria-label="Log out"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></button>
+    <div class="brand"><img class="wm" src="/home/fbbc6141cbc6.png" alt="PerugiaParty"><div><b id="evname">Crew</b><span class="mono" id="evsub">PerugiaParty</span></div></div>
+    <button class="icon hide" id="lockbtn" type="button" aria-label="Log out">Log out</button>
   </div>
 
   <form class="login" id="login" novalidate>
-    <img class="logo" src="/brand/wordmark-5.png" alt="PerugiaParty">
+    <img class="logo" src="/home/fbbc6141cbc6.png" alt="PerugiaParty">
     <h1>Crew</h1>
     <input id="user" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Username" aria-label="Username">
     <input id="pw" type="password" autocomplete="current-password" placeholder="Password" aria-label="Password" enterkeyhint="go">
@@ -247,7 +320,7 @@ textarea{font:inherit;resize:vertical;line-height:1.5}
   </form>
 
   <form class="login hide" id="signup" novalidate>
-    <img class="logo" src="/brand/wordmark-5.png" alt="PerugiaParty">
+    <img class="logo" src="/home/fbbc6141cbc6.png" alt="PerugiaParty">
     <h1>Join the crew</h1>
     <input id="s-name" autocomplete="name" placeholder="Full name" maxlength="60">
     <input id="s-ig" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="@instagram" maxlength="60">
@@ -259,13 +332,12 @@ textarea{font:inherit;resize:vertical;line-height:1.5}
   </form>
 
   <section class="login hide" id="pending">
-    <img class="logo" src="/brand/wordmark-5.png" alt="PerugiaParty">
+    <img class="logo" src="/home/fbbc6141cbc6.png" alt="PerugiaParty">
     <h1>One last step</h1>
     <div id="pend-body"></div>
     <button class="linkbtn" type="button" data-go-login>Back to <b>log in</b></button>
   </section>
 
-  <main id="view" class="hide"></main>
 </div>
 
 <nav class="tabs hide" id="tabs"><div>
@@ -274,6 +346,7 @@ textarea{font:inherit;resize:vertical;line-height:1.5}
   <button data-tab="att"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><path d="M3 19c.6-3.2 3-5 6-5s5.4 1.8 6 5"/><circle cx="17" cy="9" r="2.5"/><path d="M16.5 14.2c2.4.2 4 1.8 4.5 4.3"/></svg>Attendance</button>
   <button data-tab="more"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>More</button>
 </div></nav>
+<div class="app" id="vw"><main id="view" class="hide"></main></div>
 <div class="toast hide" id="toast" role="status"></div>
 <script>
 "use strict";
@@ -291,7 +364,7 @@ function igCopy(el, code){
   return true;
 }
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-const eur = (n) => "€" + (Math.round((Number(n) || 0) * 100) / 100).toLocaleString("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const eur = (n) => (Math.round((Number(n) || 0) * 100) / 100).toLocaleString("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + "€";
 const who = (id) => { const c = S && S.crew.find((x) => x.id === id); return c ? c.name : "Ex crew"; };
 const first = (n) => String(n || "").split(" ")[0];
 const ini = (n) => (String(n || "?").trim()[0] || "?").toUpperCase();
@@ -363,7 +436,7 @@ document.addEventListener("click", (e) => {
 });
 function enter(d) {
   S = d;
-  document.body.classList.remove("auth"); $("#login").classList.add("hide"); $("#signup").classList.add("hide"); $("#pending").classList.add("hide"); $("#view").classList.remove("hide"); $("#tabs").classList.remove("hide"); $("#lockbtn").classList.remove("hide");
+  document.body.classList.remove("auth"); $("#login").classList.add("hide"); $("#signup").classList.add("hide"); $("#pending").classList.add("hide"); $("#view").classList.remove("hide"); $("#lockbtn").classList.remove("hide");
   tab = "home"; draw(); checkPush().then(() => { if (token) draw(); });
   clearInterval(timer); timer = setInterval(refresh, 20000);
 }
@@ -420,7 +493,7 @@ window.addEventListener("pagehide", () => { if (noteDirty) saveNote(true); });
 async function refresh() {
   if (!token || busy || document.hidden) return;
   const a = document.activeElement;
-  if ((a && /INPUT|SELECT|TEXTAREA/.test(a.tagName)) || openId || adding) return; // never redraw under someone's fingers
+  if ((a && /INPUT|SELECT|TEXTAREA/.test(a.tagName)) || openId || adding || sosAsk !== null) return; // never redraw under someone's fingers
   try { const d = await api("state"); if (noteDirty) d.note = S.note; S = d; draw(); } catch (e) {}
 }
 
@@ -469,18 +542,84 @@ document.addEventListener("input", (e) => {
   clearTimeout(noteTimer); noteTimer = setTimeout(() => saveNote(), 800);
 });
 
+/* ---------- the page: everything for the night on one screen, the preparation under More ---------- */
+let openMore = null, cq = "", openG = null, sosAsk = null, allUps = false;
+const SOS = ["Fight", "Someone is sick", "Police are here", "Guest feels unsafe", "Help at the bar", "Broken glass"], SOS_AT = ["Door", "Bar", "Inside", "Outside"];
+const store = (k, v) => { try { if (v === undefined) return JSON.parse(localStorage.getItem(k) || "null"); localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} return null; };
+const bang = (l) => `<i class="bang" role="img" aria-label="${l}">!</i>`;
+const ago = (t) => { const m = Math.max(0, Math.round((Date.now() - Number(t)) / 6e4)), h = Math.round(m / 60); return m < 1 ? "just now" : m < 60 ? m + " min ago" : m < 1440 ? h + (h === 1 ? " hour ago" : " hours ago") : day(t); };
+function nums() {
+  const a = S.attendance, all = a.requested + a.approved + a.paid;
+  return `<div class="nums">${[[all, "Signed up"], [a.approved, "To pay"], [a.paid, "Paid"], [a.inside, "Got in"]].map(([n, l]) => `<div><b>${n}</b><span>${l}</span><i><u style="width:${all ? Math.min(100, n / all * 100) : 0}%"></u></i></div>`).join("")}</div>`;
+}
+function sosBox() {
+  return `<section class="card em"><h3>${sosAsk === null ? "Emergency" : SOS[sosAsk] + ". Where?"}</h3><p class="mu">${sosAsk === null ? "The whole crew gets it on their phone." : "One tap sends it to the whole crew."}</p>
+  <div class="emg">${sosAsk === null ? SOS.map((t, i) => `<button type="button" data-sos="${i}">${t}</button>`).join("") : SOS_AT.map((t, i) => `<button type="button" data-sosat="${i}">${t}</button>`).join("")}</div>
+  ${sosAsk === null ? `<p class="mu">In danger? <a href="tel:112">Call 112</a> first.</p>` : `<button type="button" class="qt" data-sosx>Cancel</button>`}</section>`;
+}
+function msgBox() {
+  const got = store("pp_got") || [], fresh = S.news.filter((n) => !got.includes(n.id) && !(n.crew_id === S.me.id)).slice(0, 5);
+  return fresh.map((n) => { const s = /^Emergency: /.test(n.body); return `<section class="card msg" role="${s ? "alert" : "status"}"><h3>${s ? "Emergency" : "Message from " + (n.crew_id ? esc(first(n.author)) : "the organiser")}${bang("New")}</h3><p>${esc(n.body.replace(/^Emergency: /, ""))}</p>${s ? `<p class="mu">${esc(first(n.author))}, ${ago(n.created_at)}</p>` : ""}<button type="button" class="got" data-got="${n.id}">Got it</button></section>`; }).join("");
+}
+const payOf = (g) => g.st === "paid" || g.st === "in" ? ["ok", g.crew ? "Crew" : g.price > 0 ? "Paid " + g.price + "€" : "Free"] : g.st === "approved" ? ["due", g.price > 0 ? "To pay " + g.price + "€" : "To pay"] : ["due", ""];
+const DID = { requested: "signed up", waitlist: "joined the waitlist", approved: "was approved", paid: "paid", in: "got in" };
+function cres() {
+  const q = cq.trim().toLowerCase().replace(/^@/, ""); if (q.length < 2) return "";
+  const r = (S.guests || []).filter((g) => (g.n + " " + g.ig).toLowerCase().includes(q)).slice(0, 8), W = { in: "Inside", paid: "Paid", approved: "Not paid", requested: "Not approved", waitlist: "Not approved" };
+  return r.map((g) => `<div class="fr"><div><b>${esc(g.n)}</b><span>${esc(g.ig)}</span></div><em class="${/paid|in/.test(g.st) && g.st !== "waitlist" ? "ok" : "due"}">${W[g.st]}</em></div>`).join("") || `<p class="mu">Not on the list.</p>`;
+}
+function upsBox() {
+  const seen = Number(store("pp_seen")) || 0, G = S.guests || [], r = G.slice().sort((a, b) => b.at - a.at), neu = r.filter((g) => g.at > seen).length;
+  return `<section class="card ups"><div class="pt"><h3>Recent updates${neu ? bang(neu + " new") : ""}</h3>${neu ? `<button type="button" class="qt" data-seen>Mark as read</button>` : ""}</div>
+  <div class="uh" aria-hidden="true"><span>Guest</span><span>Payment</span><span>Marketeer</span><span>Before</span><span>When</span></div>
+  ${r.slice(0, allUps ? 999 : 8).map((g) => { const on = openG === g.id, p = payOf(g), iv = g.brought || []; return `<div class="ur ${on ? "on" : ""}"><button type="button" class="ub" data-g="${g.id}" aria-expanded="${on}"><span class="n"><b>${esc(g.n)}${g.at > seen ? bang("New") : ""}</b><i>${DID[g.st]}${iv.length ? ", invited " + iv.length : ""}</i></span><span class="${p[0]}">${p[1]}</span><span>${g.pr ? "Marketeer" : ""}</span><span>${g.old ? "Came before" : "First time"}</span><em>${ago(g.at)}</em></button>${on ? `<div class="iv">${iv.length ? iv.map((x) => `<p><span>${esc(x.n)}</span><span>${DID[x.st] === "signed up" ? "not approved yet" : DID[x.st]}</span></p>`).join("") : "<p>Has not invited anyone.</p>"}</div>` : ""}</div>`; }).join("") || `<p class="mu">Nobody signed up yet.</p>`}
+  ${r.length > 8 ? `<button type="button" class="qt" data-allups>${allUps ? "Show fewer" : "Show all " + r.length}</button>` : ""}</section>`;
+}
+const MORE = () => { const o = list("todo", false).length, b = list("buy", false).length; return [["home", "Tasks and messages", o ? o + " open" : "All done"], ["need", "To buy", b ? b + " open" : "Everything is bought"], ["att", "Crew and shifts", "Who comes, when and where"], ["more:spend", "My receipts", "What you paid yourself"], ["more:info", "Info", "What to know for the night"], ["more:risk", "Plan B", "If this happens, we do this"], ["more:notes", "Notes", "Only you see this"], ["more:night", "Next nights", "Dates and jobs"], ...(S.pr ? [["more:pr", "Marketeers", "Friends they bring"]] : []), ...(S.bilancio ? [["more:bil", "Budget", "What we spend"]] : []), ["more:dec", "Decisions", "What we agreed"], ["more:retro", "After the event", "What went well"]]; };
+const VIEW = { home: () => homeView(), need: () => needView(), att: () => attView(), spend: () => spendView(), info: () => infoView(), risk: () => riskView(), notes: () => notesView(), night: () => nightView(), pr: () => prView(), bil: () => bilView(), dec: () => decView(), retro: () => retroView() };
+function moreBox() {
+  return `<section class="card mor"><h3>More</h3>${MORE().map(([k, l, d]) => { const on = openMore === k; return `<div class="mi ${on ? "on" : ""}"><button type="button" data-more="${k}" aria-expanded="${on}"><b>${l}</b><span>${d}</span></button>${on ? `<div class="mv">${VIEW[k.replace("more:", "")]()}</div>` : ""}</div>`; }).join("")}</section>`;
+}
+function askBox() {
+  const a = (S.asks || []).map((x, i) => x.on ? `<button type="button" data-ask="${i}">${esc(x.t)}</button>` : "").join("");
+  return a ? `<section class="card"><h3>Ask the DJ or the bar</h3><p class="mu">Only they get it on their phone.</p><div class="emg asks">${a}</div></section>` : "";
+}
+function smallView() {
+  const got = store("pp_got") || [], old = S.news.filter((n) => got.includes(n.id)), who = S.small === "dj" ? "DJ" : "Barista";
+  return `${msgBox() || `<section class="card"><h3>No new messages</h3><p class="mu">Keep your phone near you. Messages for the ${who} show up here.</p></section>`}${notifBox()}${old.length ? `<section class="card"><h3>Earlier</h3>${old.map((n) => `<div class="fr"><div><b>${esc(n.body.replace(/^Emergency: /, ""))}</b></div><span>${ago(n.created_at)}</span></div>`).join("")}</section>` : ""}`;
+}
+function pageView() {
+  if (S.small) return smallView();
+  return `${msgBox()}${sosBox()}${askBox()}${notifBox()}${nums()}<section class="card"><h3>Find a guest</h3><input id="cq" type="search" placeholder="Type a name" aria-label="Find a guest" autocomplete="off" value="${esc(cq)}"><div id="cr" aria-live="polite">${cres()}</div></section>${upsBox()}${moreBox()}`;
+}
+document.addEventListener("input", (e) => { if (e.target.id === "cq") { cq = e.target.value; $("#cr").innerHTML = cres(); } });
+document.addEventListener("click", async (e) => {
+  const t = e.target.closest("[data-ask],[data-sos],[data-sosat],[data-sosx],[data-got],[data-seen],[data-g],[data-allups],[data-more]"); if (!t || !S) return; const d = t.dataset;
+  if (d.ask) { t.disabled = true; await act("ask", { what: Number(d.ask) }, S.asks[d.ask].t + ", sent"); return; }
+  if (d.sos) { sosAsk = Number(d.sos); draw(); const b = $("[data-sosat]"); if (b) b.focus(); return; }
+  if ("sosx" in d) { sosAsk = null; draw(); return; }
+  if (d.sosat) { const n = sosAsk; sosAsk = null; await act("sos", { what: n, where: Number(d.sosat) }, "Sent to the crew"); return; }
+  if (d.got) { store("pp_got", (store("pp_got") || []).slice(-200).concat(Number(d.got))); draw(); return; }
+  if ("seen" in d) { store("pp_seen", Date.now()); draw(); return; }
+  if (d.g) { openG = openG === d.g ? null : d.g; draw(); return; }
+  if ("allups" in d) { allUps = !allUps; draw(); return; }
+  if (d.more) { if (noteDirty) saveNote(); const on = openMore === d.more; openMore = on ? null : d.more; adding = null; openId = null; [tab, sub] = on ? ["home", sub] : openMore.includes(":") ? openMore.split(":") : [openMore, sub]; draw(); }
+});
+
 /* ---------- views ---------- */
 function draw() {
-  if (!S) return;
+  if (!S) return; const at0 = document.activeElement, back = at0 && at0.id === "cq" ? at0.selectionStart : null;
   $("#evname").textContent = S.event.name || "Crew";
-  $("#evsub").textContent = [S.event.date, first(S.me.name) + (S.me.lead ? " · lead" : "")].filter(Boolean).join(" · ");
+  $("#evsub").textContent = [S.event.date, first(S.me.name) + (S.me.lead ? " · lead" : S.small ? (S.small === "dj" ? " · DJ" : " · Barista") : "")].filter(Boolean).join(" · ");
   document.querySelectorAll("#tabs button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.tab === tab)));
-  $("#view").innerHTML = tab === "need" ? needView() : tab === "att" ? attView() : tab === "more" ? moreView() : homeView();
+  $("#view").innerHTML = pageView();
   const f = document.querySelector("[data-autofocus]"); if (f) f.focus();
+  if (back !== null) { const c = $("#cq"); c.focus(); c.setSelectionRange(back, back); }
+  if (!draw.at) { draw.at = 1; const v = $("#view"); v.classList.add("fx"); setTimeout(() => v.classList.remove("fx"), 700); }
 }
 const list = (kind, done) => S.needs.filter((n) => (n.kind || "buy") === kind && !!Number(n.done) === done)
   .sort((a, b) => done ? 0 : (Number(b.blocker) - Number(a.blocker)) || ((dueOf(a) || "9999") < (dueOf(b) || "9999") ? -1 : (dueOf(a) || "9999") > (dueOf(b) || "9999") ? 1 : 0));
-const plus = (k, label) => `<button class="plus ${adding === k ? "off" : ""}" data-add="${k}">${adding === k ? "Cancel" : "+ " + label}</button>`;
+const plus = (k, label) => `<button class="plus ${adding === k ? "off" : ""}" data-add="${k}">${adding === k ? "Cancel" : label}</button>`;
 
 function itemRow(n) {
   const done = Number(n.done) === 1, mine = n.owner === S.me.id, todo = n.kind === "todo", open = openId === n.id;
@@ -504,10 +643,10 @@ function itemRow(n) {
   return `<div class="it ${done ? "done" : ""} ${open ? "open" : ""} ${!done && Number(n.blocker) ? "b" : ""}"><button class="item" data-open="${n.id}">${dot}<div class="main"><b>${!done && Number(n.blocker) ? '<span class="blk">Blocker</span> ' : ""}${esc(n.item)}${n.qty ? ` <span style="font-weight:500">× ${esc(n.qty)}</span>` : ""}</b>${subHtml ? `<span>${subHtml}</span>` : ""}</div>${CHEV}</button>${acts}</div>`;
 }
 function doneBlock(items, label) {
-  return items.length ? `<details ${openId && items.some((n) => n.id === openId) ? "open" : ""}><summary>${label} · ${items.length} ▾</summary><div class="card list">${items.map(itemRow).join("")}</div></details>` : "";
+  return items.length ? `<details ${openId && items.some((n) => n.id === openId) ? "open" : ""}><summary>${label} · ${items.length}</summary><div class="card list">${items.map(itemRow).join("")}</div></details>` : "";
 }
 
-const PHASES = [["prep", "Preparation"], ["promo", "Marketing & PR"], ["day", "Day before & day of"], ["during", "During the party"], ["after", "After the party"]];
+const PHASES = [["prep", "Preparation"], ["promo", "Marketing"], ["day", "Day before & day of"], ["during", "During the event"], ["after", "After the event"]];
 const phaseOf = (n) => PHASES.some(([k]) => k === n.phase) ? n.phase : "prep";
 function homeView() {
   const me = S.me, todo = list("todo", false), mine = todo.filter((n) => n.owner === me.id).length;
@@ -539,8 +678,8 @@ const SHOPS = ["Lidl", "Penny", "Eurospin", "MD", "Conad", "Esselunga", "Carrefo
 function notifBox() {
   if (pushState === "on" || pushState === "unsupported" || pushState === null) return "";
   if (pushState === "ios") return `<div class="notif"><p><b>Notifications:</b> Share, then Add to Home Screen, then open PP Crew.</p></div>`;
-  if (pushState === "denied") return "";
-  return `<div class="notif"><p><b>Get notified</b> about news, tasks and shifts</p><button class="plus" data-push="on">Turn on</button></div>`;
+  if (pushState === "denied") return S.small ? `<div class="notif"><p><b>Notifications are blocked.</b> Turn them on for this site in your phone settings.</p></div>` : "";
+  return `<div class="notif"><p><b>${S.small ? "Turn on notifications." : "Notifications on your phone."}</b> ${S.small ? "That is how messages reach you." : "Get messages at once."}</p><button class="plus" data-push="on">Turn on</button></div>`;
 }
 function needView() {
   const open = list("buy", false);
@@ -566,7 +705,7 @@ function notesView() {
 }
 
 function moreView() {
-  const tabs = [["night", "Nights"], ...(S.pr ? [["pr", "PR"]] : []), ...(S.bilancio ? [["bil", "Bilancio"]] : []), ["spend", "Money"], ["notes", "Notes"], ["info", "Info"], ["risk", "Plan B"], ["dec", "Decisions"], ["retro", "Retro"]];
+  const tabs = [["night", "Nights"], ...(S.pr ? [["pr", "Marketeers"]] : []), ...(S.bilancio ? [["bil", "Bilancio"]] : []), ["spend", "Money"], ["notes", "Notes"], ["info", "Info"], ["risk", "Plan B"], ["dec", "Decisions"], ["retro", "Retro"]];
   if (!tabs.some(([k]) => k === sub)) sub = "night";
   const v = sub === "night" ? nightView() : sub === "pr" ? prView() : sub === "bil" ? bilView() : sub === "spend" ? spendView() : sub === "info" ? infoView() : sub === "risk" ? riskView() : sub === "dec" ? decView() : sub === "retro" ? retroView() :notesView();
   return `<h2>More</h2>
@@ -612,7 +751,7 @@ function decView() {
 }
 function retroView() {
   const r = S.retro;
-  return `<p class="lead">After the party · only Matt sees your answers</p>
+  return `<p class="lead">After the event · only Matt sees your answers</p>
   <form class="addbox" data-f="retro" style="border-color:var(--hair)">
     <div class="lbl" style="font:500 11px var(--f-mono);letter-spacing:.1em;text-transform:uppercase;color:var(--dim)">What went well?</div><textarea name="good" rows="3" maxlength="1000">${esc(r.good)}</textarea>
     <div class="lbl" style="font:500 11px var(--f-mono);letter-spacing:.1em;text-transform:uppercase;color:var(--dim)">What went wrong?</div><textarea name="bad" rows="3" maxlength="1000">${esc(r.bad)}</textarea>
@@ -620,7 +759,6 @@ function retroView() {
     <button class="big" style="padding:12px">${r.updated_at ? "Update" : "Send"}</button>
   </form>`;
 }
-const CAT_ICON = { Drinks: "🍸", Food: "🍿", Deco: "🎈", Venue: "🏠", Music: "🎧", Promo: "📣", Other: "🧾" };
 function bilView() {
   const B = S.bilancio;
   if (!B) return `<h3 style="margin-top:0">Bilancio</h3><div class="card"><div class="empty">No bilancio for this night yet</div></div>`;
@@ -631,18 +769,18 @@ function bilView() {
   <div class="tk-bal zero"><small>Begroot</small><b>${eur(B.begroot)}</b>
     <span>${B.reeel ? `${eur(B.reeel)} reëel · ${eur(left)} te gaan` : "nothing paid yet"}</span></div>
   <p class="lead" style="margin:12px 0 4px">${B.groups.length} groups · only leads see this</p>
-  ${B.groups.map((g) => `<details><summary>${esc(g.grp ? g.cat + " · " + g.grp : g.cat)} · ${eur(g.b)}${g.r ? " · reëel " + eur(g.r) : ""} ▾</summary>
+  ${B.groups.map((g) => `<details><summary>${esc(g.grp ? g.cat + " · " + g.grp : g.cat)} · ${eur(g.b)}${g.r ? " · reëel " + eur(g.r) : ""}</summary>
     <div class="card list">${g.lines.map((l) => row(l.n, [l.q ? l.q + "×" : "", l.r ? "begroot " + eur(l.b) : ""].filter(Boolean).join(" · "), l.r || l.b)).join("")}</div></details>`).join("")}
   ${spentTot ? `<h3>What the crew paid</h3><div class="card list">${B.spent.map((s) => row(s.cat, "", s.a)).join("")}${row("Together", "", spentTot)}</div>` : ""}`;
 }
 function prView() {
   const P = S.pr;
-  if (!P) return `<h3 style="margin-top:0">PR</h3><div class="card"><div class="empty">The PR programme is off for this night</div></div>`;
+  if (!P) return `<h3 style="margin-top:0">Marketeers</h3><div class="card"><div class="empty">Marketeers are off for this night</div></div>`;
   const eur = n => "\u20ac" + (Number(n) % 1 ? Number(n).toFixed(2).replace(".", ",") : Number(n));
   const chip = k => k.old ? ["", "came before, does not count"] : k.paid ? ["ok", "paid \u00b7 new"] : ["go", esc(k.status)];
-  return `<h3 style="margin-top:0">PR \u00b7 ${esc(S.event.name || "")}</h3>
+  return `<h3 style="margin-top:0">Marketeers \u00b7 ${esc(S.event.name || "")}</h3>
   <div class="prsum">
-    <div><b>${P.active.length}</b><span>PRs active</span></div>
+    <div><b>${P.active.length}</b><span>active</span></div>
     <div><b>${P.friends}</b><span>friends paid</span></div>
     <div><b>${eur(P.given)}</b><span>given back</span></div>
   </div>
@@ -652,7 +790,7 @@ function prView() {
       <div class="acts"><button type="button" data-prok="${a.id}">Accept</button><button class="no" type="button" data-prno="${a.id}">No</button></div>
     </div>`).join("")}</div>` : ""}
 
-  <p class="lbl" style="margin:18px 0 8px">Active PRs</p>
+  <p class="lbl" style="margin:18px 0 8px">Active marketeers</p>
   ${P.active.length ? P.active.map(p => {
     const done = p.counted % P.need, full = p.blocks > 0 && done === 0;
     return `<details class="prrow">
@@ -666,9 +804,9 @@ function prView() {
         return `<div class="prkid"><div><b>${esc(k.name || k.ig)}</b><em>${esc(k.ig)}</em></div><em>${c[1]}</em></div>`; }).join("")}</div>`
         : `<p class="prnote">Nobody has used the link yet.</p>`}
       <p class="prnote">${p.counted} of their friends count. ${p.blocks ? `They get ${eur(p.blocks * P.off)} off.` : `${P.need - p.counted} more for ${eur(P.off)}.`}${p.placed ? "" : ` <b>No place of their own yet, so nothing comes off. Tell them to request one on the site.</b>`}</p>
-      <div class="prdel"><button class="ghost bad" type="button" data-prdel="${p.id}">Remove PR</button></div>
+      <div class="prdel"><button class="ghost bad" type="button" data-prdel="${p.id}">Remove</button></div>
     </details>`;
-  }).join("") : `<div class="card"><div class="empty">Nobody is a PR yet</div></div>`}
+  }).join("") : `<div class="card"><div class="empty">Nobody is a marketeer yet</div></div>`}
 
   <p class="lbl" style="margin:18px 0 8px">Add one yourself</p>
   <form class="pradd" data-f="pradd">
@@ -683,7 +821,7 @@ function spendView() {
   if (adding === "spend") return `<form class="tk-sheet" data-f="spend">
       <div class="tk-amt"><span>€</span><input name="amount" inputmode="decimal" placeholder="0,00" autocomplete="off" data-autofocus></div>
       <input name="item" placeholder="What for? e.g. Ice at Penny" maxlength="120">
-      <div class="tk-cats">${S.cats.map((c, i) => `<label><input type="radio" name="cat" value="${c}" ${i === 0 ? "checked" : ""}><span>${CAT_ICON[c] || "🧾"} ${c}</span></label>`).join("")}</div>
+      <div class="tk-cats">${S.cats.map((c, i) => `<label><input type="radio" name="cat" value="${c}" ${i === 0 ? "checked" : ""}><span>${c}</span></label>`).join("")}</div>
       <button class="big">Add expense</button>
       <button type="button" class="linkbtn" data-add="spend">Cancel</button>
     </form>`;
@@ -692,10 +830,10 @@ function spendView() {
       <b>${eur(owed)}</b>
       <span>${owed ? `${open.length} expense${open.length === 1 ? "" : "s"} waiting` : paidTot ? `${eur(paidTot)} paid back` : "Paid for something yourself? Add it."}</span>
     </div>
-    <button class="big" data-add="spend" style="margin:12px 0 4px">+ Add expense</button>
+    <button class="big" data-add="spend" style="margin:12px 0 4px">Add expense</button>
     ${mine.length ? `<div class="card list" style="margin-top:12px">${mine.map((x) => {
       const paid = Number(x.repaid) === 1;
-      return `<div class="tk-row"><span class="tk-ic">${CAT_ICON[x.cat] || "🧾"}</span><div class="main"><b>${esc(x.item)}</b><span>${day(x.created_at)}${paid ? ` · <i class="tk-ok">Paid${x.repaid_at ? " " + day(x.repaid_at) : ""}</i>` : ` · <i class="tk-wait">Waiting</i>`}</span></div>
+      return `<div class="tk-row"><div class="main"><b>${esc(x.item)}</b><span>${day(x.created_at)}${paid ? ` · <i class="tk-ok">Paid${x.repaid_at ? " " + day(x.repaid_at) : ""}</i>` : ` · <i class="tk-wait">Waiting</i>`}</span></div>
         <div class="amt ${paid ? "tk-done" : ""}">${eur(x.amount)}</div>${!paid ? `<button class="x" data-delspend="${x.id}" aria-label="Remove">×</button>` : ""}</div>`;
     }).join("")}</div>` : ""}`;
 }
@@ -740,7 +878,7 @@ function attView() {
     const [l, k] = label[c.going || ""] || label[""];
     return `<div class="row"><div class="main"><b>${esc(c.name)} <span class="pill ${k}">${l}</span>${Number(c.lead) ? ' <span class="pill">lead</span>' : ""}</b>
       <span>${c.role ? esc(c.role) : "No job yet"}${c.arrive ? " · there at " + esc(c.arrive) : ""}</span>${c.here_at ? ` <span class="here">here ${hm(c.here_at)}</span>` : ""}
-      ${S.me.lead ? `<form class="buy" data-f="role" data-id="${c.id}"><input name="role" value="${esc(c.role || "")}" placeholder="Job (bar, door, DJ…)" maxlength="40"><button class="btn2 sm">Save</button></form>` : ""}</div>
+      ${S.me.lead ? `<form class="buy" data-f="role" data-id="${c.id}"><input name="role" value="${esc(c.role || "")}" placeholder="Job (DJ, Barista, door…)" maxlength="40"><button class="btn2 sm">Save</button></form>` : ""}</div>
       </div>`;
   }).join("")}</div>`;
 }
@@ -769,7 +907,7 @@ document.addEventListener("click", (e) => {
   if (d.del) { if (confirmTwice(t)) { openId = null; act("need_del", { id: d.del }, "Removed"); } return; }
   if (d.delspend) { if (confirmTwice(t)) act("spend_del", { id: d.delspend }, "Removed"); return; }
   if (d.delnews) { if (confirmTwice(t)) act("news_del", { id: d.delnews }, "Removed"); return; }
-  if (d.prdel) { if (confirmTwice(t)) act("pr_del", { id: Number(d.prdel) }, "PR removed"); return; }
+  if (d.prdel) { if (confirmTwice(t)) act("pr_del", { id: Number(d.prdel) }, "Removed"); return; }
 });
 // tap twice to delete (no pop-ups)
 function confirmTwice(t) {
