@@ -197,3 +197,8 @@ test("someone we blocked does not get in by leaving the Instagram empty", async 
   await s.DB.prepare("INSERT INTO people (ig, name, blocked, created_at) VALUES ('@bad.guest', 'Bad', 1, 1)").run(); await s.DB.prepare("INSERT INTO guests (token, code, event, name, ig, status, email, email_verified_at, created_at) VALUES ('badbadbadbadbadbadbadbad', 'BAD-1', 'OLD', 'Bad', '@bad.guest', 'in', 'bad@example.test', 1, 1)").run();
   const b = browser(); await link(b, "bad@example.test"); assert.equal((await b.call("/api/account/request", form({ ig: "" }))).http, 409);
 });
+test("old ticket links open the same ticket on the homepage, the page never shows a crew card to guests", async () => {
+  const go = async (p) => { const r = await s.mf.dispatchFetch(O + p, { redirect: "manual" }); return [r.status, r.headers.get("location")]; }, t = "ab12".repeat(6);
+  for (const [p, l] of [["/ticket?t=" + t, "/#t." + t], ["/ticket.html?t=" + t, "/#t." + t], ["/biglietto.html?t=" + t, "/italian#t." + t], ["/ticket", "/#request"], ["/pr", "/#request"], ["/ticket?t=//evil.test", "/#request"]]) assert.deepEqual(await go(p), [302, l], p);
+  assert.ok(!(await (await s.mf.dispatchFetch(O + "/")).text()).includes("cwc open"));
+});

@@ -1357,6 +1357,9 @@ async function route(req, env) {
     if (/^\/(italian|erasmus)\.html$/.test(url.pathname)) return Response.redirect(url.origin + url.pathname.slice(0, -5) + url.search, 301);
     if (url.pathname === "/index.html") return Response.redirect(url.origin + "/" + url.search, 301);
     if (url.pathname === "/it") return Response.redirect(new URL("/italian", url).toString(), 301);
+    // with email accounts the ticket and the marketeer link live on the homepage. Old links and saved pages keep working
+    const old = accountsOn(env) && /^\/(ticket|biglietto|pr)(?:\.html)?\/?$/.exec(url.pathname);
+    if (old) { const t = url.searchParams.get("t") || "", to = (old[1] === "biglietto" ? "/italian" : "/") + (TOKEN_RE.test(t) ? "#t." + t : "#request"); return new Response(null, { status: 302, headers: { location: to, "cache-control": "no-store" } }); }
     if (url.pathname === "/" || url.pathname === "/italian" || url.pathname === "/erasmus") return homepage(req, env);
     return env.ASSETS.fetch(req);
   }

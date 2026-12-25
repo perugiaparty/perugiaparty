@@ -12,6 +12,7 @@ all(/<button class=(\\?")alt mu\1[^>]*>Mockup: [^<]*<\\?\/button>/g, "");
 all(/"Mockup: [^"]*":"[^"]*",?/g, "");
 all(/"This is a mockup\. It works on the real site\.":"[^"]*"/g, '"This is coming soon.":"Arriva presto."'); all(/This is a mockup\. It works on the real site\./g, "This is coming soon.");
 cut('<div class="mk">', "<script", "");
+cut('<section class="pc cwc open"><h3>Crew</h3>', '<section class="pc"><h3>Your events</h3>'); // the crew has its own page and login; a guest never sees this card
 all(/else if\(k\[0\]==='a'\)\(k\[1\]==='scan'\?ppScan\(\):ppPanel\(k\[1\]\)\);?/g, "");
 let css = /<style[^>]*>([^]*?)<\/style>/.exec(h)[1]; h = h.replace(/<style[^>]*>[^]*?<\/style>/, "<!--css-->");
 const strip = (s) => { let r = "", i = 0; while (i < s.length) { const o = s.indexOf("{", i); if (o < 0) { r += s.slice(i); break; } let d = 1, e = o + 1; while (d && e < s.length) { if (s[e] === "{") d++; else if (s[e] === "}") d--; e++; }
