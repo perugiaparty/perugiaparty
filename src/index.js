@@ -535,7 +535,7 @@ async function apiInvite(url, env) {
 async function apiEvent(env) {
   const ev = await getEvent(env);
   const splash = ev && Number(ev.splash) === 1 ? { splash: true, splash_title: ev.splash_title || "", splash_text: ev.splash_text || "" } : { splash: false };
-  if (!ev || !ev.published) return json({ published: false, ...splash });
+  if (!ev || !ev.published) return json({ published: false, turnstile: (ev && ev.turnstile_secret && ev.turnstile_site_key) || null, ...splash }); // the email list is open between events too, so the spam check needs its public key
   return json({
     returners_only: returnersOnly(ev),
     returners_until: ev.returners_until || null,

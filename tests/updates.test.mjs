@@ -71,6 +71,12 @@ test("wrong addresses and hidden header lines are refused", async () => {
   for (const e of ["", "a", "a@b", "a b@example.test", "a@example.test\r\nBcc: x@example.test", "a@example.test,b@example.test", "<a@example.test>", "a..b@example.test", ".a@example.test", "x".repeat(65) + "@example.test", ["a@example.test"], null, { a: 1 }]) { await s.DB.prepare("DELETE FROM hits").run(); assert.equal((await join(e)).d.error, "email", String(e)); }
   assert.equal(s.google.mails.length, 0); assert.equal((await rows()).length, 0);
 });
+test("no published event: the page still gets the public spam check key and the list takes an email", async () => {
+  const x = await boot({ sql: KEYS }); await x.DB.prepare("UPDATE event SET published = 0, requests_open = 0").run();
+  const t = await (await x.mf.dispatchFetch(O + "/api/event")).text(), d = JSON.parse(t); assert.equal(d.published, false); assert.equal(d.turnstile, "site"); assert.ok(!t.includes("secret"));
+  assert.equal((await post(x, "join", { email: "between@example.test", lang: "en", turnstile: "human-ok" })).d.ok, true);
+  await x.DB.prepare("UPDATE event SET turnstile_secret = NULL").run(); assert.equal((await (await x.mf.dispatchFetch(O + "/api/event")).json()).turnstile, null); await x.mf.dispose();
+});
 test("no human check means no email", async () => { for (const t of [undefined, "", "bot", 5, "x".repeat(5000)]) assert.equal((await join("a@example.test", { turnstile: t })).d.error, "human"); assert.equal((await post(bare, "join", { email: "a@example.test" })).d.error, "human"); assert.equal(bare.google.mails.length, 0); });
 test("other websites cannot post here", async () => {
   assert.equal((await join("a@example.test", {}, { origin: "https://evil.example" })).status, 403); assert.equal((await join("a@example.test", {}, { "content-type": "text/plain" })).status, 415);
