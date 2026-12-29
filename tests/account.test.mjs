@@ -1,5 +1,5 @@
 // The whole process with a fake event: log in, sign up, approve, pay, ticket, door. TOOLS=<folder with node_modules> node --test tests/account.test.mjs
-import { test, before, after, beforeEach } from "node:test"; import assert from "node:assert/strict";
+import path from "node:path"; import { test, before, after, beforeEach } from "node:test"; import assert from "node:assert/strict";
 import { start, DOOR, readMail } from "../tools/test-site.mjs";
 let s; const O = "http://localhost:8795";
 before(async () => { s = await start({ quiet: true }); }); after(() => s.mf.dispose()); beforeEach(() => s.doIt.reset());
@@ -231,10 +231,36 @@ test("photos: only with the confirmed email, only of nights you had a ticket for
   const o = browser(); await link(o, "other@example.test"); assert.deepEqual((await o.call("/api/account/photos", {})).albums, []);
   const go = await s.mf.dispatchFetch(O + "/photos", { redirect: "manual" }); assert.deepEqual([go.status, go.headers.get("location")], [302, "/#photos"]);
 });
-test("nobody can join the crew by themselves, and the ticket code is bold in the email", async () => {
+test("nobody can join the crew by themselves", async () => {
   await fresh(); const b = browser(), n = () => s.DB.prepare("SELECT COUNT(*) n FROM crew").first("n").catch(() => 0), was = await n(); const r = await b.call("/api/crew/signup", { name: "Sneaky One", ig: "@sneaky", user: "sneaky", password: "long password 1" }); assert.notEqual(r.ok, true); assert.equal(await n(), was);
   assert.ok(!/Join the crew|signup/.test(await (await s.mf.dispatchFetch(O + "/crew")).text()));
-  const { ticketMail } = await import("../src/account.js"); assert.match(ticketMail("https://x.test", { token: "t", code: "PP-AB-12" }, "en", { name: "N", date: "1", doors: "2" }, "").html, /<strong[^>]*>PP-AB-12<\/strong>/);
+});
+test("ticket email: only the name, the QR code and the button, and everybody gets their own", async () => {
+  await fresh(); const { createRequire } = await import("node:module"), R = createRequire(import.meta.url), sharp = createRequire(path.resolve(process.env.TOOLS, "x.js"))("sharp"), jsQR = R("../public/vendor/jsQR.js");
+  const scan = async (src) => { const { data, info } = await sharp(Buffer.from(src.split(",")[1], "base64")).ensureAlpha().raw().toBuffer({ resolveWithObject: true }); return jsQR(new Uint8ClampedArray(data), info.width, info.height)?.data; };
+  const tag = await s.DB.prepare("SELECT tag FROM event").first("tag"), people = [["qa", "en"], ["qb", "it"], ["qc", "en"]].map(([x, lang], i) => ({ t: x.repeat(12), code: "PP-TEST-QR0" + i, email: x + "qr@example.test", lang, name: ["Anna O'Neil", "Zoë <b>Q</b>", "Maria Bianchi"][i] }));
+  for (const p of people) await s.DB.prepare("INSERT INTO guests (token, code, event, name, ig, status, created_at, email, email_verified_at, lang) VALUES (?1, ?2, ?3, ?6, '@' || ?2, 'paid', 1, ?4, 1, ?5)").bind(p.t, p.code, tag, p.email, p.lang, p.name).run();
+  const from = s.google.mails.length; await s.tick(); const got = s.google.mails.slice(from); assert.equal(got.length, 3);
+  for (const p of people) {
+    const m = got.find((x) => x.to === p.email), html = readMail(m), b = browser(), src = /<img src="(data:image\/png;base64,[^"]+)" width="300"/.exec(html)[1];
+    assert.doesNotMatch(html, /cid:/); assert.equal((m.raw.match(/Content-ID: <qr>/g) || []).length, 1); assert.equal((m.raw.match(/Content-ID: </g) || []).length, 4);
+    const site = (await ticket(b, p.t)).qr; assert.ok(site.endsWith("#" + p.code)); assert.equal(await scan(src), site); // the same QR code as on the website, of this guest
+    assert.ok(html.indexOf('width="300"') < html.lastIndexOf("#t." + p.t)); assert.ok(!html.includes("<b>Q</b>")); const hi = p.lang === "it" ? `Ciao ${p.name.split(" ")[0]}, ci vediamo a Test Night.` : `Hi ${p.name.split(" ")[0]}, see you at Test Night.`; assert.ok(html.includes(">" + hi.replace(/'/g, "&#39;") + "</h1>") && m.text.includes(hi)); assert.match(m.text, new RegExp(p.code)); assert.match(m.subject, p.lang === "it" ? /Ci sei/ : /You’re going/);
+    for (const o of people) if (o !== p) assert.ok(!m.raw.includes(o.t) && !m.html.includes(o.code) && !m.text.includes(o.name.split(" ")[0]) && !m.html.includes(o.name.split(" ")[0]));
+  }
+  await s.tick(); assert.equal(s.google.mails.length, from + 3);
+  const { ticketMail } = await import("../src/account.js"), C = globalThis.CompressionStream, log = console.error, mail = () => ticketMail("https://x.test", { token: "t", code: "PP-AB-12" }, "en", { name: "N", date: "1", doors: "2" }, "");
+  try { globalThis.CompressionStream = undefined; console.error = () => {}; const m = await mail(); assert.ok(m.html.includes("PP-AB-12") && !m.html.includes("cid:qr") && !m.pictures.some((x) => x.id === "qr")); } finally { globalThis.CompressionStream = C; console.error = log; } // no picture: the code in letters
+  assert.ok((await mail()).html.includes("cid:qr"));
+});
+test("emails are personal: the first name from the account, never one that somebody typed", async () => {
+  await fresh(); const m = "personal@example.test", a = browser(), last = () => s.google.mails.at(-1), cool = () => s.DB.prepare("DELETE FROM hits WHERE k LIKE 'a:incool:%'").run();
+  await a.call("/api/account/start", { email: m, name: "Typed Name" }); assert.match(last().text, /Good to have you here\./); assert.ok(!/Typed|undefined|null/.test(last().text + last().html)); await a.call("/api/account/confirm", { k: key() });
+  const r = await a.call("/api/account/request", form({ ig: "per.sonal", name: "Giulia D'Amico" })); await s.tick(); assert.match(last().text, /Hi Giulia, good to have you with us\./); assert.match(last().text, /Pay \d+€/);
+  await cool(); await a.call("/api/account/start", { email: m, forgot: true, name: "Typed Name" }); assert.match(last().text, /Hi Giulia, forgot your password\? It happens\./); assert.match(last().text, /30 minutes/); assert.match(last().html, /<h1[^>]*>Hi Giulia, forgot/); assert.ok(!last().text.includes("Typed"));
+  await s.DB.prepare("UPDATE accounts SET pw_hash = '' WHERE email = ?").bind(m).run(); await cool(); await a.call("/api/account/start", { email: m, lang: "it" }); assert.match(last().text, /Ciao Giulia, che bello rivederti\./);
+  await cool(); await a.call("/api/account/start", { email: "nobody@example.test", forgot: true }); assert.match(last().text, /\n\nForgot your password\? It happens\./); assert.ok(r.ok);
+  const { linkMail } = await import("../src/account.js"), odd = linkMail("https://x.test", "k", "en", "in", "<img/src=x> B"); assert.ok(!odd.html.includes("<img/src=x>")); assert.ok(linkMail("https://x.test", "k", "en", "in", "A".repeat(200)).text.length < 400);
 });
 test("the event is already in the page, safely, and an unchanged page is not sent twice", async () => {
   await s.DB.prepare("UPDATE event SET name = '</script><script>alert(1)</script>'").run(); const r = await s.mf.dispatchFetch(O + "/"), h = await r.text(), m = /<script>window\.ppEv=(.*?)<\/script>/.exec(h);

@@ -21,13 +21,15 @@ export const mailReady = (env) => !!(env.GMAIL_CLIENT_ID && env.GMAIL_CLIENT_SEC
 // pictures: [{ id, data }], base64 in lines, the kind follows from the first letters. They travel inside the email (<img src="cid:id">), so nothing has to load from a website.
 const KIND = { iVBO: "png", R0lG: "gif", "/9j/": "jpeg" }, BOX = "inPerugiaPartyPictures";
 const url64 = (s) => btoa(s).replace(/\+/g, "-").replace(/\//g, "_"); // plain ASCII only
-// The pictures are the same for everyone, so they are packed once and then reused: that keeps news to 20 people light.
+const part = (p) => { const t = KIND[p.data.slice(0, 4)] || "jpeg", f = `${p.id}.${t === "jpeg" ? "jpg" : t}`; return `--${BOX}\r\nContent-Type: image/${t}; name="${f}"\r\nContent-Transfer-Encoding: base64\r\nContent-ID: <${p.id}>\r\nContent-Disposition: inline; filename="${f}"\r\n\r\n${p.data}\r\n`; };
+// Most pictures are the same for everyone, so they are packed once and then reused: that keeps news to 20 people light.
 let pack = { key: "", s: "" };
 function packed(pictures) {
   const key = pictures.map((p) => p.id + p.data.length + p.data.slice(-60)).join("|");
-  if (pack.key !== key) pack = { key, s: url64(pictures.map((p) => { const t = KIND[p.data.slice(0, 4)] || "jpeg", f = `${p.id}.${t === "jpeg" ? "jpg" : t}`; return `--${BOX}\r\nContent-Type: image/${t}; name="${f}"\r\nContent-Transfer-Encoding: base64\r\nContent-ID: <${p.id}>\r\nContent-Disposition: inline; filename="${f}"\r\n\r\n${p.data}\r\n`; }).join("") + `--${BOX}--\r\n`).replace(/=+$/, "") };
+  if (pack.key !== key) pack = { key, s: url64(pictures.map(part).join("") + `--${BOX}--\r\n`).replace(/=+$/, "") };
   return pack.s;
 }
+// own: a picture of one person only, such as the QR code of a ticket. It never goes into the pack, so it can never end up in the email of someone else.
 export async function sendMail(env, to, { subject, text, html, headers = [], pictures = [] }) {
   const cut = "pp" + crypto.randomUUID().replace(/-/g, "");
   const raw = [
@@ -38,9 +40,9 @@ export async function sendMail(env, to, { subject, text, html, headers = [], pic
     `--${cut}`, "Content-Type: text/plain; charset=UTF-8", "Content-Transfer-Encoding: base64", "", lines(b64(text)),
     `--${cut}`, "Content-Type: text/html; charset=UTF-8", "Content-Transfer-Encoding: base64", "", lines(b64(html)),
     `--${cut}--`, "",
-  ].join("\r\n");
+  ].join("\r\n") + pictures.filter((p) => p.own).map(part).join("");
   // the first part is filled up with spaces to a multiple of three, so the two packed parts fit together
-  const body = pictures.length ? url64(raw.slice(0, -2) + " ".repeat((3 - raw.length % 3) % 3) + "\r\n") + packed(pictures) : url64(raw).replace(/=+$/, "");
+  const body = pictures.length ? url64(raw.slice(0, -2) + " ".repeat((3 - raw.length % 3) % 3) + "\r\n") + packed(pictures.filter((p) => !p.own)) : url64(raw).replace(/=+$/, "");
   const send = async () => fetch("https://gmail.googleapis.com/gmail/v1/users/me/messages/send", {
     method: "POST", signal: AbortSignal.timeout(25000),
     headers: { authorization: "Bearer " + (await accessToken(env)), "content-type": "application/json" },

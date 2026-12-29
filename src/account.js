@@ -5,6 +5,7 @@
 import { sendMail, mailReady } from "./mail.js";
 import { crewHash, same } from "./crew.js";
 import { giveOfferTo, addCustomer } from "./updates.js";
+import { qrPicture, qrText } from "./qr.js";
 import { T, PIC, DARK, sha, mac, over, human, out, no, normEmail, openEvent, poster, page, img, row, head, line, under, act, btn, big, when, esc, PAD, KEY } from "./updates.js";
 
 const MIN = 60e3, DAY = 864e5, STAY = 180 * DAY, LINK = 30 * MIN;
@@ -17,19 +18,28 @@ const ACTIVE = "('requested','waitlist','approved','paid','in')";
 
 /* ---- the emails ---- */
 const W = {
-  en: { link: "Confirm your email", newpw: "Choose a new password", forgot: "Forgot your password?", in: "You’re in", inl: (a, d) => `Pay ${a}${d ? ` before ${d}` : ""} to keep your place.`, pay: "Pay", free: "Your place is confirmed.", go: "You’re going", gol: "Show your ticket at the door, with your photo ID.", tick: "Open my ticket", code: "Your code" },
-  it: { link: "Conferma la tua email", newpw: "Scegli una nuova password", forgot: "Password dimenticata?", in: "Sei dentro", inl: (a, d) => `Paga ${a}${d ? ` entro il ${d}` : ""} per tenere il posto.`, pay: "Paga", free: "Il tuo posto è confermato.", go: "Ci sei", gol: "Mostra il biglietto all’ingresso, con un documento.", tick: "Apri il mio biglietto", code: "Il tuo codice" },
+  en: { link: "Confirm your email", newpw: "Choose a new password", forgot: "Forgot your password?", in: "You’re in", inl: (a, d) => `Pay ${a}${d ? ` before ${d}` : ""} to keep your place.`, pay: "Pay", free: "Your place is confirmed.", go: "You’re going", gol: "Show your ticket at the door, with your photo ID.", tick: "Open my ticket", code: "Your code",
+    hi: "Hi", see: (e) => `see you at ${e}.`, glad: "good to have you with us.", back: "good to see you again.", backl: "Tap the button and you’re back in.", new: "Good to have you here.", newl: "One tap and your email is confirmed.", lost: "Forgot your password? It happens.", lostl: "Tap the button and choose a new one. The link works for 30 minutes." },
+  it: { link: "Conferma la tua email", newpw: "Scegli una nuova password", forgot: "Password dimenticata?", in: "Sei dentro", inl: (a, d) => `Paga ${a}${d ? ` entro il ${d}` : ""} per tenere il posto.`, pay: "Paga", free: "Il tuo posto è confermato.", go: "Ci sei", gol: "Mostra il biglietto all’ingresso, con un documento.", tick: "Apri il mio biglietto", code: "Il tuo codice",
+    hi: "Ciao", see: (e) => `ci vediamo a ${e}.`, glad: "che bello averti con noi.", back: "che bello rivederti.", backl: "Tocca il pulsante e sei di nuovo dentro.", new: "Che bello averti qui.", newl: "Un tocco e la tua email è confermata.", lost: "Password dimenticata? Capita.", lostl: "Tocca il pulsante e scegline una nuova. Il link vale 30 minuti." },
 };
 export const money = (n) => (Number(n) % 1 ? Number(n).toFixed(2).replace(".", ",") : Number(n)) + "€";
-function build(lang, { subject, word, link, button, pic, lines, art, foot = "", bold = "" }) {
+// "Hi Anna, ..." with the first name of this guest. No name known: only the sentence itself, with a capital
+const hello = (w, name, t) => { const n = String(name || "").trim().split(/\s+/)[0].slice(0, 30); return n ? `${w.hi} ${n}, ${t}` : t[0].toUpperCase() + t.slice(1); };
+function build(lang, { subject, word, link, button, pic, lines, art, foot = "", only = "", own = [] }) {
   const l = lang === "it" ? "it" : "en", m = T[l], t = big(word);
   return { subject, text: `${[subject, ...lines].join("\n\n")}\n\n${button}: ${link}\n\nPerugiaParty\n`,
-    html: page(m, { title: esc(subject), pre: esc(lines[0] || subject), css: art ? "" : t.css, foot, stop: "", rows: [img("hero", `${esc(word)}. ${esc(button)}`, link), row((art ? "" : t.html) + (lines[0] ? head(esc(lines[0])) : "") + lines.slice(1).map((x) => under(line(bold && x.endsWith(bold) ? esc(x.slice(0, -bold.length)) + `<strong style="color:#ffffff;font-weight:700">${esc(bold)}</strong>` : esc(x)))).join("") + act(btn(link, esc(button))), DARK, PAD), img("night", m.p, new URL(link).origin + "/")] }),
-    pictures: [{ id: "hero", data: art || PIC.hero }, { id: "go", data: PIC[`btn_${pic}_${l}`] }, { id: "night", data: PIC["grid_" + l] }] };
+    html: page(m, { title: esc(subject), pre: esc(lines[0] || subject), css: art ? "" : t.css, foot, stop: "", rows: [img("hero", `${esc(word)}. ${esc(button)}`, link), row((art ? "" : t.html) + (only || (lines[0] ? head(esc(lines[0])) : "") + lines.slice(1).map((x) => under(line(esc(x)))).join("")) + act(btn(link, esc(button))), DARK, PAD), img("night", m.p, new URL(link).origin + "/")] }),
+    pictures: [{ id: "hero", data: art || PIC.hero }, { id: "go", data: PIC[`btn_${pic}_${l}`] }, { id: "night", data: PIC["grid_" + l] }, ...own] };
 }
-export const linkMail = (s, key, lang, kind = "in") => { const w = W[lang] || W.en, t = kind === "pw" ? w.newpw : w.link; const h = kind === "pw" ? w.forgot : t; return build(lang, { subject: h, word: h, link: `${s}/#${kind}.${key}`, button: t, pic: kind === "pw" ? "newpw" : "confirm", lines: [], art: PIC.hero, foot: (T[lang] || T.en).f }); };
-export const inMail = (s, g, lang, e, pay, by) => { const w = W[lang] || W.en; return build(lang, { subject: `${w.in} · ${e.name}`, word: w.in, link: `${s}/#t.${g.token}`, button: pay > 0 ? w.pay : w.tick, pic: pay > 0 ? "pay" : "ticket", lines: [pay > 0 ? w.inl(money(pay), by) : w.free, `${e.name}, ${when(T[lang] || T.en, e)}`] }); };
-export const ticketMail = (s, g, lang, e, place) => { const w = W[lang] || W.en; return build(lang, { subject: `${w.go} · ${e.name}`, word: w.go, link: `${s}/#t.${g.token}`, button: w.tick, pic: "ticket", lines: [`${e.name}, ${when(T[lang] || T.en, e)}`, ...(place ? [place] : []), `${w.code}: ${g.code}`, w.gol], bold: g.code }); };
+export const linkMail = (s, key, lang, kind = "in", name = "") => { const w = W[lang] || W.en, t = kind === "pw" ? w.newpw : w.link; const h = kind === "pw" ? w.forgot : t; return build(lang, { subject: h, word: h, link: `${s}/#${kind}.${key}`, button: t, pic: kind === "pw" ? "newpw" : "confirm", lines: kind === "pw" ? [name ? hello(w, name, w.lost[0].toLowerCase() + w.lost.slice(1)) : w.lost, w.lostl] : name ? [hello(w, name, w.back), w.backl] : [w.new, w.newl], art: PIC.hero, foot: (T[lang] || T.en).f }); };
+export const inMail = (s, g, lang, e, pay, by) => { const w = W[lang] || W.en; return build(lang, { subject: `${w.in} · ${e.name}`, word: w.in, link: `${s}/#t.${g.token}`, button: pay > 0 ? w.pay : w.tick, pic: pay > 0 ? "pay" : "ticket", lines: [hello(w, g.name, w.glad), pay > 0 ? w.inl(money(pay), by) : w.free, `${e.name}, ${when(T[lang] || T.en, e)}`] }); };
+// Matt wants only a line with the guest's name, the QR code and the button under it (29 Dec 2026). The facts stay in the plain text version. No QR picture for some reason: then the code in letters, never no ticket
+export const ticketMail = async (s, g, lang, e, place) => {
+  const w = W[lang] || W.en, m = T[lang] || T.en, code = esc(g.code), hi = hello(w, g.name, w.see(e.name)), qr = await qrPicture(qrText(g.code)).catch((x) => { console.error("qr:", x.message); return ""; });
+  return build(lang, { subject: `${w.go} · ${e.name}`, word: w.go, link: `${s}/#t.${g.token}`, button: w.tick, pic: "ticket", lines: [hi, `${e.name}, ${when(m, e)}`, ...(place ? [place] : []), `${w.code}: ${g.code}`, w.gol], own: qr ? [{ id: "qr", data: qr, own: true }] : [],
+    only: head(esc(hi)) + `<div style="height:20px;line-height:20px;font-size:20px">&nbsp;</div>` + (qr ? `<img src="cid:qr" width="300" alt="${esc(w.code)}: ${code}" style="display:block;width:100%;max-width:300px;height:auto;margin:0 auto;border:0;background:#ffffff;color:#141210;font:bold 20px/60px Arial,Helvetica,sans-serif;text-align:center">` : head(`${esc(w.code)}: ${code}`)) });
+};
 
 /* "You're in" and the ticket, to everyone who signed up with their email. Each one is claimed first, so nobody gets it twice */
 export async function statusMails(env, { getEvent, payableNow }) {
@@ -43,7 +53,7 @@ export async function statusMails(env, { getEvent, payableNow }) {
     const got = await env.DB.prepare(`UPDATE guests SET ${col} = ?1 WHERE token = ?2 AND ${col} IS NULL AND status = ?3`).bind(Date.now(), g.token, g.status).run();
     if (!got.meta.changes) continue;
     const by = Number(g.deadline) ? new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Rome", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }).format(new Date(Number(g.deadline))).replace(", ", lang === "it" ? " alle " : " at ") : "";
-    try { await sendMail(env, g.email, g.status === "paid" ? ticketMail(site(env), g, lang, e, ev.location) : inMail(site(env), g, lang, e, await payableNow(env, ev, g), by)); sent++; } catch (x) {
+    try { await sendMail(env, g.email, g.status === "paid" ? await ticketMail(site(env), g, lang, e, ev.location) : inMail(site(env), g, lang, e, await payableNow(env, ev, g), by)); sent++; } catch (x) {
       console.error("status mail failed:", /^(google token|gmail send) \d+$/.test(x.message) ? x.message : "network");
       if (x.message === "gmail send 400") continue;
       await env.DB.prepare(`UPDATE guests SET ${col} = NULL WHERE token = ?`).bind(g.token).run(); break;
@@ -121,7 +131,8 @@ async function start(req, env, b, H) {
   if (await over(env, "mails:" + new Date().toISOString().slice(0, 10), 300, 2 * DAY)) return no("full", 503);
   const key = random(), hash = await sha(key);
   await env.DB.prepare("INSERT INTO login_links (key_hash, email, expires_at) VALUES (?, ?, ?)").bind(hash, email, Date.now() + LINK).run();
-  try { await sendMail(env, email, linkMail(site(env), key, lang, b.forgot === true ? "pw" : "in")); } catch (e) {
+  const known = await env.DB.prepare("SELECT name FROM accounts WHERE email = ?").bind(email).first(); // only the name in the account of this very email, never one that somebody typed
+  try { await sendMail(env, email, linkMail(site(env), key, lang, b.forgot === true ? "pw" : "in", known?.name)); } catch (e) {
     console.error("mail failed:", /^(google token|gmail send) \d+$/.test(e.message) ? e.message : "network");
     await env.DB.batch([env.DB.prepare("DELETE FROM login_links WHERE key_hash = ?").bind(hash), env.DB.prepare("DELETE FROM hits WHERE k = ?").bind("a:incool:" + who)]);
     return no("mail", 502);

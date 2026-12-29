@@ -9,7 +9,7 @@ import { accountsOn, apiAccount, statusMails, cleanAccounts } from "./account.js
 // Guests only ever see their own record, looked up by a long random token.
 // All organizer actions happen in the private admin panel, never through this API.
 
-const PANEL_URL = "https://claude.ai/artifact/9c9SN73G39oNZDCugxh9fx";
+import { PANEL_URL, qrText } from "./qr.js";
 const TOKEN_RE = /^[a-z0-9]{24}$/;
 
 const json = (data, status = 200) =>
@@ -786,7 +786,7 @@ async function apiTicket(url, env) {
       date_label: sameEvent ? ev.date_label : null,
       doors: sameEvent ? ev.doors : null,
       starts_at: sameEvent ? ev.starts_at : null,
-      qr: `${PANEL_URL}#${g.code}`,
+      qr: qrText(g.code),
       in_at: g.in_at,
       program: sameEvent ? parseProgram(ev.program) : [],
     });
