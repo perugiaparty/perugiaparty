@@ -278,3 +278,16 @@ test("who has a paid ticket hears about the next event, who stopped never does a
   await U.cleanUpdates(env); l = await all(); assert.equal(l.length, 1); assert.match(l[0].email, /^gone:/); await U.cleanUpdates(env); await U.addCustomer(env, "paid@example.test", "it"); l = await all(); assert.equal(l.length, 1); assert.match(l[0].email, /^gone:/); assert.ok(l[0].stopped_at);
   await s.DB.prepare("DELETE FROM updates_list").run();
 });
+test("shared links: the picture in the page exists, and Google gets the event only when there is one", async () => {
+  await s.DB.prepare("UPDATE event SET name = 'Neon </script>', published = 1, starts_at = '2099-02-06T23:00:00+01:00', doors = '23:00', area = 'Secret', price_early = 10").run(); const PG = [["/", "en"], ["/italian", "it"], ["/erasmus", "er"]], page = async (p) => (await s.mf.dispatchFetch(O + p)).text();
+  const events = (h) => [...h.matchAll(/<script type="application\/ld\+json">([^]*?)<\/script>/g)].map((m) => JSON.parse(m[1])).filter((x) => x["@type"] === "Event");
+  for (const [p, l] of PG) { const h = await page(p), u = [...h.matchAll(/https:\/\/perugiaparty\.com(\/[^"\\ ]+\.(?:jpg|png|webp))/g)].map((m) => m[1]);
+    assert.ok(h.includes(`property="og:image" content="https://perugiaparty.com/share-${l}.jpg"`), p); assert.ok(!h.includes("og-image")); for (const x of new Set(u)) assert.equal((await s.mf.dispatchFetch(O + x)).status, 200, x);
+    const e = events(h); assert.equal(e.length, 1, p); assert.equal(e[0].name.startsWith("Neon </script>"), true); assert.ok(!/secret|private|guest list|#sign-up|price|offers/i.test(JSON.stringify(e[0]))); }
+  await s.DB.prepare("UPDATE event SET published = 0").run(); for (const [p] of PG) assert.equal(events(await page(p)).length, 0, p); await s.DB.prepare("UPDATE event SET name = 'Other', published = 1").run();
+});
+test("http and www go straight to the real address, a local test site does not", async () => {
+  const to = async (u) => { const r = await s.mf.dispatchFetch(u, { redirect: "manual" }); await r.arrayBuffer(); return [r.status, r.headers.get("location")]; };
+  for (const u of ["http://perugiaparty.com", "http://www.perugiaparty.com", "https://www.perugiaparty.com"]) assert.deepEqual(await to(u + "/italian?a=1"), [301, "https://perugiaparty.com/italian?a=1"]);
+  assert.equal((await to("https://perugiaparty.com/italian"))[0], 200); assert.equal((await to("http://localhost/italian"))[0], 200);
+});

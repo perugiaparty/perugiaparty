@@ -52,21 +52,3 @@ export async function sendMail(env, to, { subject, text, html, headers = [], pic
   if (r.status === 401) { cached = null; r = await send(); }
   if (!r.ok) throw new Error("gmail send " + r.status);
 }
-
-const M = {
-  en: { sub: "Your PerugiaParty verification code", t: "Your code", l: "Type this code on perugiaparty.com. It works for 10 minutes.", f: "Didn't ask for this code? You can ignore this email. Never share the code with anyone.",
-    psub: "Your PerugiaParty password was changed", pt: "Password changed", pl: "The password of your PerugiaParty profile was just changed. All other devices are logged out.", pf: "Was this not you? Log in with a code on perugiaparty.com and set a new password." },
-  it: { sub: "Il tuo codice di verifica PerugiaParty", t: "Il tuo codice", l: "Scrivi questo codice su perugiaparty.com. Vale 10 minuti.", f: "Non hai chiesto tu questo codice? Puoi ignorare questa email. Non condividere il codice con nessuno.",
-    psub: "La password PerugiaParty è stata cambiata", pt: "Password cambiata", pl: "La password del tuo profilo PerugiaParty è appena stata cambiata. Gli altri dispositivi sono stati scollegati.", pf: "Non sei stato tu? Entra con un codice su perugiaparty.com e scegli una nuova password." },
-};
-const shell = (title, mid, foot, lang) => `<!doctype html><html lang="${lang}"><body style="margin:0;padding:0;background:#f4ead7"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4ead7"><tr><td align="center" style="padding:24px 12px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;background:#b90000;border-radius:18px"><tr><td align="center" style="padding:24px 16px 18px"><img src="https://perugiaparty.com/brand/wordmark-2.png" width="170" alt="PerugiaParty" style="display:block;border:0;color:#ffffff;font:bold 22px Arial,sans-serif"></td></tr><tr><td style="padding:0 14px 14px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#fffdfa;border-radius:16px"><tr><td align="center" style="padding:26px 20px;font-family:Arial,sans-serif;color:#141210"><div style="font-size:22px;font-weight:bold">${title}</div>${mid}<div style="font-size:14px;line-height:1.5;color:#6b5f52;padding-top:14px">${foot}</div></td></tr></table></td></tr></table></td></tr></table></body></html>`;
-
-export function codeMail(code, lang) {
-  const m = M[lang] || M.en;
-  return { subject: m.sub, text: `${m.t}: ${code}\n\n${m.l}\n\n${m.f}\n\nPerugiaParty\n`,
-    html: shell(m.t, `<div style="margin:16px 0;padding:14px 0;background:#fcf8f1;border:1px solid #efe7da;border-radius:14px;font-size:36px;font-weight:bold;letter-spacing:4px">${code}</div><div style="font-size:16px;line-height:1.5">${m.l}</div>`, m.f, m === M.it ? "it" : "en") };
-}
-export function passwordMail(lang) {
-  const m = M[lang] || M.en;
-  return { subject: m.psub, text: `${m.pl}\n\n${m.pf}\n\nPerugiaParty\n`, html: shell(m.pt, `<div style="font-size:16px;line-height:1.5;padding-top:12px">${m.pl}</div>`, m.pf, m === M.it ? "it" : "en") };
-}

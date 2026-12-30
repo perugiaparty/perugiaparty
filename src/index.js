@@ -983,7 +983,7 @@ function eventJsonLd(ev) {
     endDate: end.toISOString(),
     eventStatus: "https://schema.org/EventScheduled",
     eventAttendanceMode: "https://schema.org/OfflineEventAttendanceMode",
-    description: `${ev.name}: a private student and Erasmus event in Perugia${ev.date_label ? " on " + ev.date_label : ""}${ev.doors ? ", doors " + ev.doors : ""}. Request your place on the guest list. 18+.`,
+    description: `${ev.name}: a student and Erasmus event in Perugia${ev.date_label ? " on " + ev.date_label : ""}${ev.doors ? ", doors " + ev.doors : ""}. Sign up on the website. 18+.`,
     image: [ev.poster && /^https?:/.test(ev.poster) ? ev.poster : "https://perugiaparty.com/share-en.jpg", "https://perugiaparty.com/logo.png"],
     url: "https://perugiaparty.com/",
     inLanguage: "en",
@@ -997,7 +997,7 @@ function eventJsonLd(ev) {
   if (prices.length) data.offers = {
     "@type": "AggregateOffer", priceCurrency: "EUR",
     lowPrice: String(Math.min(...prices)), highPrice: String(Math.max(...prices)), offerCount: String(prices.length),
-    url: "https://perugiaparty.com/#sign-up",
+    url: "https://perugiaparty.com/",
     availability: ev.requests_open ? "https://schema.org/InStock" : "https://schema.org/PreOrder",
     validFrom: new Date(Number(ev.updated_at) || Date.now() - 864e5).toISOString(),
   };
@@ -1024,9 +1024,10 @@ async function homepage(req, env) {
     if (page.ok) { // the event goes along in the page, so the page does not have to ask for it
       const h = new Headers(page.headers); h.set("cache-control", "no-cache"); let e = ""; try { e = JSON.stringify(await (await now).json()).replace(/</g, "\\u003c").replace(/\u2028|\u2029/g, ""); } catch (x) {}
       if (!e) return new Response(page.body, { status: 200, headers: h });
-      const tag = 'W/"' + (await sha256hex((h.get("etag") || "") + e)).slice(0, 32) + '"'; for (const k of ["last-modified", "content-length"]) h.delete(k); h.set("etag", tag);
+      let ld = null; try { ld = live ? eventJsonLd({ ...ev, area: null, price_early: null, price_normal: null, price_late: null }) : null; /* the price and the place are only shown after sign-up */ } catch (x) {}
+      const tag = 'W/"' + (await sha256hex((h.get("etag") || "") + e + (ld || ""))).slice(0, 32) + '"'; for (const k of ["last-modified", "content-length"]) h.delete(k); h.set("etag", tag);
       if (h.get("etag") && req.headers.get("if-none-match") === tag) { await page.body?.cancel(); return new Response(null, { status: 304, headers: h }); }
-      return new HTMLRewriter().on("meta[charset]", { element(el) { el.after("<script>window.ppEv=" + e + "</script>", { html: true }); } }).transform(new Response(page.body, { status: 200, headers: h }));
+      return new HTMLRewriter().on("meta[charset]", { element(el) { el.after("<script>window.ppEv=" + e + "</script>" + (ld ? `<script type="application/ld+json">${ld}</script>` : ""), { html: true }); } }).transform(new Response(page.body, { status: 200, headers: h }));
     }
   }
   const page = await env.ASSETS.fetch(new Request(new URL({ "/italian": "/home/it", "/erasmus": "/home/er" }[u.pathname] || "/home/en", u), { method: req.method }));
@@ -1293,8 +1294,8 @@ export default {
 async function route(req, env, ctx) {
   {
     const url = new URL(req.url);
-    if (url.hostname === "www.perugiaparty.com") {
-      url.hostname = "perugiaparty.com";
+    if (url.hostname === "www.perugiaparty.com" || (url.hostname === "perugiaparty.com" && url.protocol === "http:")) { // always the safe address
+      url.protocol = "https:"; url.hostname = "perugiaparty.com";
       return Response.redirect(url.toString(), 301); // one address for search engines
     }
     if (/^\/pr\/[A-Za-z0-9]+$/.test(url.pathname)) return secure(await prLink(url, env));

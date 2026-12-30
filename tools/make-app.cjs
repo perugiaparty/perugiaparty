@@ -14,6 +14,7 @@ all(/"This is a mockup\. It works on the real site\.":"[^"]*"/g, '"This is comin
 cut('<div class="mk">', "<script", "");
 cut('<section class="pc cwc open"><h3>Crew</h3>', '<section class="pc"><h3>Your events</h3>'); // the crew has its own page and login; a guest never sees this card
 all(/else if\(k\[0\]==='a'\)\(k\[1\]==='scan'\?ppScan\(\):ppPanel\(k\[1\]\)\);?/g, "");
+all(/Nessuna richiesta\? Richiedi un posto/g, "Nessuna richiesta? Iscriviti"); // the same word as the button
 let css = /<style[^>]*>([^]*?)<\/style>/.exec(h)[1]; h = h.replace(/<style[^>]*>[^]*?<\/style>/, "<!--css-->");
 const strip = (s) => { let r = "", i = 0; while (i < s.length) { const o = s.indexOf("{", i); if (o < 0) { r += s.slice(i); break; } let d = 1, e = o + 1; while (d && e < s.length) { if (s[e] === "{") d++; else if (s[e] === "}") d--; e++; }
   const sel = s.slice(i, o), body = s.slice(o + 1, e - 1); if (/^\s*@(media|supports)/.test(sel)) { const x = strip(body); if (x.trim()) r += sel + "{" + x + "}"; }
@@ -24,7 +25,7 @@ css = files(strip(css.replace(/\/\*[^]*?\*\//g, ""))); fs.writeFileSync(OUT + "/
 const X = require("./app-texts.cjs"), body = X.body(files(h.slice(h.indexOf("<body"), h.lastIndexOf("</body>"))));
 if (/ppPanel=|ppScan=|>Mockup:|This is a mockup|id="scn"|id="menu"/.test(body)) throw Error("mockup left: " + /.{60}(ppPanel=|ppScan=|>Mockup:|This is a mockup|id="scn"|id="menu").{40}/.exec(body)[0]);
 for (const l of ["en", "it", "er"]) {
-  const head = fs.readFileSync(M + "/seo/head-" + { en: "en", it: "it", er: "erasmus" }[l] + ".html", "utf8").trim();
+  const head = fs.readFileSync(M + "/seo/head-" + { en: "en", it: "it", er: "erasmus" }[l] + ".html", "utf8").trim().replace(/og-image\.png(\?v=\d+)?/g, "share-" + l + ".jpg"); // one picture per language for shared links
   fs.writeFileSync(OUT + "/app-" + l + ".html", `<!doctype html>
 <html lang="${l === "it" ? "it" : "en"}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#090909">
 ${head}
