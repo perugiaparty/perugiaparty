@@ -2,12 +2,13 @@
 
 Off until `UPDATES_MAIL` is `on`. Matt types every password and secret. Never put one in chat, in a file or on GitHub.
 
-1. Someone leaves an email on the site. They get one email with one button: Confirm.
-2. Only after that tap they are on the list (`updates_list`, `confirmed_at`).
+1. No event open (Matt, 30 Dec 2026): someone leaves an email and is on the list at once. No email. The first news sent while the event is OPEN for sign-ups is also their invitation: its button confirms the address (`confirmed_at`) and opens the sign-up. News sent without an open event only goes to confirmed people.
+2. An event is open: they get one email with one button, Confirm. Someone who had stopped also has to click in an email first.
+   Until they click, nobody gets more than one email. `updates_sent` with `news_id` 0 stands for the sign-up or confirm email.
 3. Every email has a "Stop emails" link. Gmail also shows its own unsubscribe link.
-4. Who never confirms, or stops, is deleted after 30 days.
+4. Who never confirms is deleted 30 days after that one email, or after a year without one. Who stops is deleted after 30 days.
 
-Limits: 3 emails a day per address, 10 tries in 10 minutes per connection, 200 a day in total (the Gmail part stops at 300, login codes included).
+Limits: 3 emails a day per address, 10 tries in 10 minutes per connection, 200 sign-ups a day without an event, 200 emails a day in total (the Gmail part stops at 300, login codes included).
 
 ## Test on this computer
 - Without Google: `node tools/updates-site.mjs --tryout`. The email shows in the window.
@@ -26,7 +27,7 @@ The admin panel writes one row in `updates_news` (query `news_send` in `docs/acc
 
 ## The emails
 All in `src/updates.js`, in English and Italian. Each one is a poster (photo with the title in Anton), one line with date and time (Matt took the price out), one button, the same four photos (open bar, dress up, DJs, new people) and a small "Stop emails". Matt found more than that cluttered, so add no other rows or links. No confetti, megaphone, coupon or white ticket: Matt found those not professional (24 Dec 2026).
-1. `confirmMail`: no theme out. Big logo, one sentence, Confirm.
+1. `confirmMail`: no theme out. Now only for someone who had stopped, or when Gmail failed the first time. Big logo, one sentence, Confirm.
 2. `signupMail`: a theme is out. Facts from the database, missing ones are left out.
 3. `newsMail`: "the next theme is out" to the whole list. The name of the theme, and under it a photo in the colour of that theme (Matt does not want the flyer itself in the email). The colour is read from the flyer. In the admin's browser: `ppTheme("/mail/news.jpg", name, flyer)` from `public/mail-title.js`, saved with `theme_save` (STILL TO BUILD in the real admin panel, and let Matt pick another photo there). `name` is the event name, or the news title when that already holds the name; the Italian title needs its own one. Without it: the name in normal bold letters above the red photo.
 4. `discountMail`: 5 euro off, as a friendly thank you with who we are and why (Matt, 24 Dec 2026), see below.

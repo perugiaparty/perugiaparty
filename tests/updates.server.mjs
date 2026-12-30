@@ -16,6 +16,7 @@ export async function boot({ vars = {}, port, human = true, sql = "", real, page
     if (u.hostname.endsWith("cdninstagram.com") || u.hostname === "evil.test") { google.pics = (google.pics || 0) + 1; return new Response(google.pic); }
     if (u.hostname === "oauth2.googleapis.com") { google.tokens++; google.asked = await req.text(); return Response.json({ access_token: "fake-access", expires_in: 3599 }); }
     if (u.hostname === "gmail.googleapis.com") {
+      if (google.slow) await new Promise((r) => setTimeout(r, google.slow));
       if (google.fail) return new Response("secret detail", { status: google.fail });
       const raw = Buffer.from((await req.json()).raw, "base64url").toString();
       const parts = raw.split(/\r\n--pp\w+\r\n/).slice(1).map((p) => Buffer.from(p.split("\r\n\r\n").slice(1).join("").split("--pp")[0], "base64").toString());

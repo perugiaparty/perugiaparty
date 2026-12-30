@@ -1278,7 +1278,7 @@ export default {
     if (path === "/api/event" || path === "/api/ticket" || path === "/api/ig/webhook") ctx.waitUntil(tickIfDue(env).catch(() => {}));
     // the admin panel pings this right after Approve / Paid, so the Instagram message goes out straight away
     if (path === "/api/nudge") { ctx.waitUntil(tooMany(req, env, "nudge").then((over) => over ? null : statusMails(env, ACC).catch(() => {}).then(() => igStatusDms(env)).then(() => igReminders(env))).catch(() => {})); return secure(new Response(null, { status: 204, headers: { "cache-control": "no-store", "access-control-allow-origin": "*" } })); }
-    return secure(await route(req, env));
+    return secure(await route(req, env, ctx));
   },
   async scheduled(event, env, ctx) {
     if (new Date().getMinutes() === 0) ctx.waitUntil(igLog(env, "cron", event.cron));
@@ -1290,7 +1290,7 @@ export default {
   },
 };
 
-async function route(req, env) {
+async function route(req, env, ctx) {
   {
     const url = new URL(req.url);
     if (url.hostname === "www.perugiaparty.com") {
@@ -1339,7 +1339,7 @@ async function route(req, env) {
         if (url.pathname === "/api/ig/webhook" && req.method === "GET") return await igWebhookVerify(url, env);
         if (url.pathname === "/api/ig/webhook" && req.method === "POST") return await igWebhook(req, env);
         if (url.pathname.startsWith("/api/account/")) return await apiAccount(req, env, url.pathname.slice(13), ACC);
-        if (url.pathname.startsWith("/api/updates/")) return await apiUpdates(req, env, url.pathname.slice(13), { getEvent });
+        if (url.pathname.startsWith("/api/updates/")) { const p = apiUpdates(req, env, url.pathname.slice(13), { getEvent, later: (x) => ctx.waitUntil(x) }); ctx.waitUntil(p.catch(() => {})); return await p; } // finished also when the visitor has left
         // crew dashboard: login is rate-limited, every other call needs a valid session
         if (url.pathname.startsWith("/api/crew/") && req.method === "POST") {
           const action = url.pathname.slice(10);

@@ -98,9 +98,10 @@ export function signupMail(site, key, lang, e, poster, yes = `${site}/updates#co
 // the theme is the big word on the poster. If the title already says the theme, the title is
 export const newsTitle = (lang, n, e) => { const title = (lang === "it" && n.title_it) || n.title; return e && !title.toLowerCase().includes(e.name.toLowerCase()) ? e.name : title; };
 // art: a photo in the colour of the theme with the name above it, from the admin panel. Without it the name is real text above the red photo
-export function newsMail(site, key, lang, n, e, art) {
-  const m = T[lang] || T.en, it = m === T.it, title = (it && n.title_it) || n.title, text = (it && n.text_it) || n.text, b = e ? m.up : m.look, link = site + "/", word = newsTitle(lang, n, e), back = art ? art.back : DARK, t = art ? { css: "", html: "" } : big(word), body = esc(text).replace(/\n/g, "<br>");
-  return mail(m, site, key, { night: art && (it ? art.night_it : art.night_en), subject: title, pre: esc(text), css: t.css, foot: "", back, text: `${title}\n\n${text}\n\n${e ? (word !== title ? e.name + "\n" : "") + said(m, e) + "\n\n" : ""}${b}: ${link}`,
+// yes: only for who never confirmed. The button then says yes to the list and opens the sign-up at once
+export function newsMail(site, key, lang, n, e, art, yes) {
+  const m = T[lang] || T.en, it = m === T.it, title = (it && n.title_it) || n.title, text = (it && n.text_it) || n.text, b = e ? m.up : m.look, link = yes || site + "/", word = newsTitle(lang, n, e), back = art ? art.back : DARK, t = art ? { css: "", html: "" } : big(word), body = esc(text).replace(/\n/g, "<br>");
+  return mail(m, site, key, { night: art && (it ? art.night_it : art.night_en), subject: title, pre: esc(text), css: t.css, foot: yes ? m.f : "", back, text: `${title}\n\n${text}\n\n${e ? (word !== title ? e.name + "\n" : "") + said(m, e) + "\n\n" : ""}${b}: ${link}`,
     rows: [t.html && row(t.html, back, "28px 5.5% 6px"), img("hero", `${esc(word)}. ${b}`, link), row((e ? head(when(m, e)) + under(line(body)) : line(body)) + act(btn(link, b, art ? art.color : RED)), back, PAD)].filter(Boolean), pictures: [{ id: "hero", data: art ? art.jpg : PIC.news }, go(m, e ? "up" : "look")] });
 }
 // the link only opens the form with a note. The five euro itself belongs to their Instagram, so there is nothing to pass on
@@ -123,6 +124,13 @@ export async function theme(env, name) {
 /* ---- news to everyone who confirmed ----
    The admin panel only writes a row in updates_news. This runs every minute and sends the oldest unfinished news, 20 people at a time.
    Each person is claimed first, so two runs at once can never mail someone twice. */
+/* ---- who left an email while no event was open (Matt, 30 Dec 2026) ----
+   They get no "Confirm your email". They wait on the list, and the first invitation to an open event is what they confirm with.
+   One email only, until they click or sign up again themselves: a row in updates_sent that is newer than their sign-up.
+   News 0 is not a news item, it stands for the sign-up or confirm email. */
+const MAILED = "EXISTS (SELECT 1 FROM updates_sent s WHERE s.email = updates_list.email AND s.at >= updates_list.created_at";
+const mark = (env, email, now) => env.DB.prepare("INSERT OR REPLACE INTO updates_sent (news_id, email, at) SELECT 0, email, ?2 FROM updates_list WHERE email = ?1 AND confirmed_at IS NULL").bind(email, now);
+const yesLink = (env, site, key) => env.ACCOUNTS === "on" ? `${site}/#confirm.${key}` : `${site}/updates#confirm.${key}`; // the new homepage answers itself, no extra page
 const BATCH = 20, NEWS_DAY = 250; // keeps 50 a day free for login codes
 export async function sendNews(env) {
   if (!mailReady(env) || String(env.AUTH_SECRET || "").length < 32) return 0;
@@ -131,15 +139,17 @@ export async function sendNews(env) {
   const day = "mails:" + new Date().toISOString().slice(0, 10), used = await env.DB.prepare("SELECT n FROM hits WHERE k = ?").bind("a:" + day).first();
   const room = Math.min(BATCH, NEWS_DAY - ((used && used.n) || 0));
   if (room <= 0) return 0; // the rest goes out tomorrow
-  const { results } = await env.DB.prepare("SELECT email, lang FROM updates_list u WHERE confirmed_at <= ?1 AND stopped_at IS NULL AND NOT EXISTS (SELECT 1 FROM updates_sent s WHERE s.news_id = ?2 AND s.email = u.email) ORDER BY confirmed_at LIMIT ?3").bind(n.created_at, n.id, room).all();
-  if (!results.length) { await env.DB.prepare("UPDATE updates_news SET done_at = ?1 WHERE id = ?2").bind(Date.now(), n.id).run(); return 0; }
   const e = openEvent(await env.DB.prepare("SELECT * FROM event WHERE id = 1").first());
+  const { results } = await env.DB.prepare(`SELECT email, lang, confirmed_at FROM updates_list WHERE stopped_at IS NULL AND NOT EXISTS (SELECT 1 FROM updates_sent s WHERE s.news_id = ?2 AND s.email = updates_list.email)
+    AND (confirmed_at <= ?1 OR (?4 = 1 AND confirmed_at IS NULL AND created_at <= ?1 AND key_hash NOT LIKE 'wait:%' AND NOT ${MAILED})))
+    ORDER BY confirmed_at IS NULL, confirmed_at, created_at LIMIT ?3`).bind(n.created_at, n.id, room, e ? 1 : 0).all();
+  if (!results.length) { await env.DB.prepare("UPDATE updates_news SET done_at = ?1 WHERE id = ?2").bind(Date.now(), n.id).run(); return 0; }
   const art = { en: await theme(env, newsTitle("en", n, e)), it: await theme(env, newsTitle("it", n, e)) };
   let sent = 0;
   for (const u of results) {
     const got = await env.DB.prepare("INSERT OR IGNORE INTO updates_sent (news_id, email, at) SELECT ?1, email, ?3 FROM updates_list WHERE email = ?2 AND stopped_at IS NULL").bind(n.id, u.email, Date.now()).run();
     if (!got.meta.changes) continue; // another run has this person, or they just stopped
-    try { await sendMail(env, u.email, newsMail(env.SITE || "https://perugiaparty.com", await mac(env, "updates|" + u.email), u.lang, n, e, art[u.lang])); await over(env, day, NEWS_DAY, 2 * DAY); sent++; } catch (e) {
+    try { const site = env.SITE || "https://perugiaparty.com", key = await mac(env, "updates|" + u.email); await sendMail(env, u.email, newsMail(site, key, u.lang, n, e, art[u.lang], u.confirmed_at ? undefined : yesLink(env, site, key))); await over(env, day, NEWS_DAY, 2 * DAY); sent++; } catch (e) {
       console.error("news failed:", /^(google token|gmail send) \d+$/.test(e.message) ? e.message : "network");
       if (e.message === "gmail send 400") continue; // Gmail refuses this one address: go on with the others
       await env.DB.prepare("DELETE FROM updates_sent WHERE news_id = ?1 AND email = ?2").bind(n.id, u.email).run(); // Gmail is down or full: try again next minute
@@ -150,18 +160,21 @@ export async function sendNews(env) {
 }
 
 /* ---- people who left their email before this version was on (key_hash "wait:...") ----
-   Each of them gets one "Confirm your email". Claimed first, so nobody gets it twice. */
+   and people whose email Gmail did not take. With an open event they get one "Confirm your email", claimed first so nobody gets it twice.
+   Without one they just join the list and wait for the first invitation. */
 export async function sendWaiting(env) {
   if (!mailReady(env) || String(env.AUTH_SECRET || "").length < 32) return 0;
   const day = "mails:" + new Date().toISOString().slice(0, 10), used = await env.DB.prepare("SELECT n FROM hits WHERE k = ?").bind("a:" + day).first(), room = Math.min(BATCH, PER_DAY - ((used && used.n) || 0));
   if (room <= 0) return 0;
   const { results } = await env.DB.prepare("SELECT email, lang, key_hash FROM updates_list WHERE key_hash LIKE 'wait:%' AND stopped_at IS NULL ORDER BY created_at LIMIT ?").bind(room).all();
+  const e = results.length && openEvent(await env.DB.prepare("SELECT * FROM event WHERE id = 1").first());
   let sent = 0;
   for (const u of results) {
-    const key = await mac(env, "updates|" + u.email), site = env.SITE || "https://perugiaparty.com";
-    const got = await env.DB.prepare("UPDATE updates_list SET key_hash = ?1, created_at = ?2 WHERE email = ?3 AND key_hash = ?4").bind(await sha(key), Date.now(), u.email, u.key_hash).run();
-    if (!got.meta.changes) continue;
-    try { await sendMail(env, u.email, confirmMail(site, key, u.lang, env.ACCOUNTS === "on" ? `${site}/#confirm.${key}` : undefined)); await over(env, day, PER_DAY, 2 * DAY); sent++; } catch (e) {
+    const now = Date.now(), key = await mac(env, "updates|" + u.email), site = env.SITE || "https://perugiaparty.com";
+    const got = await env.DB.prepare("UPDATE updates_list SET key_hash = ?1, created_at = ?2 WHERE email = ?3 AND key_hash = ?4").bind(await sha(key), now, u.email, u.key_hash).run();
+    if (!got.meta.changes || !e) continue;
+    await mark(env, u.email, now).run();
+    try { await sendMail(env, u.email, confirmMail(site, key, u.lang, yesLink(env, site, key))); await over(env, day, PER_DAY, 2 * DAY); sent++; } catch (e) {
       console.error("waiting failed:", /^(google token|gmail send) \d+$/.test(e.message) ? e.message : "network");
       if (e.message === "gmail send 400") continue;
       await env.DB.prepare("UPDATE updates_list SET key_hash = ?1 WHERE email = ?2 AND confirmed_at IS NULL").bind(u.key_hash, u.email).run(); break; // Gmail is down: next minute again
@@ -231,7 +244,7 @@ export async function offerOff(env, g) {
   catch (e) { if (/no such (table|column)/.test(e.message)) return 0; throw e; }
 }
 /* ---- routes ---- */
-export async function apiUpdates(req, env, action, { getEvent }) {
+export async function apiUpdates(req, env, action, { getEvent, later }) {
   if (!updatesOn(env)) return no("not_found", 404);
   if (String(env.AUTH_SECRET || "").length < 32) return no("unavailable", 503);
   if (req.method !== "POST") return no("not_found", 404);
@@ -243,13 +256,15 @@ export async function apiUpdates(req, env, action, { getEvent }) {
   if (!/^application\/json\b/i.test(req.headers.get("content-type") || "")) return no("bad_request", 415);
   let b; try { const t = await req.text(); if (t.length > 8192) return no("bad_request", 413); b = JSON.parse(t); } catch { return no("bad_request"); }
   if (!b || typeof b !== "object" || Array.isArray(b)) return no("bad_request");
-  if (action === "join") return join(req, env, b, getEvent);
+  if (action === "join") return join(req, env, b, getEvent, later);
   if (action === "confirm") return confirm(env, b.k, getEvent);
   if (action === "stop") return stop(env, b.k);
   return no("not_found", 404);
 }
 
-async function join(req, env, b, getEvent) {
+// Cloudflare stops work 30 seconds after the answer: give up just before that, so the retry is always written down
+const inTime = (p) => { let t; return Promise.race([p, new Promise((_, x) => { t = setTimeout(() => x(new Error("slow")), 26e3); })]).finally(() => clearTimeout(t)); };
+async function join(req, env, b, getEvent, later) {
   const email = normEmail(b.email), lang = b.lang === "it" ? "it" : "en";
   if (!email) return no("email");
   if (!mailReady(env)) return no("unavailable", 503);
@@ -258,20 +273,28 @@ async function join(req, env, b, getEvent) {
   if ((await over(env, "upd:" + ip, 10, 10 * MIN)) || (await over(env, "updday:" + ip, 60, DAY))) return no("slow", 429); // many students share one wifi address
   const ev = await getEvent(env), e = openEvent(ev);
   if (!(await human(env, ev, b.turnstile, req))) return no("human");
-  if (await over(env, "updcool:" + who, 1, MIN)) return out({ ok: true }); // a double tap: that email is already on its way
+  const cool = "updcool:" + (e ? "" : "list:") + who; // sign-ups that open within that minute still send their email
+  if (await over(env, cool, 1, MIN)) return out({ ok: true, open: !!e }); // a double tap: already done
   if (await over(env, "updmail:" + who, 3, DAY)) return no("slow", 429);
-  if (await over(env, "mails:" + new Date().toISOString().slice(0, 10), PER_DAY, 2 * DAY)) return no("full", 503);
+  const day = new Date().toISOString().slice(0, 10);
+  if (await over(env, (e ? "mails:" : "joins:") + day, PER_DAY, 2 * DAY)) return no("full", 503); // no event, no email: that has its own limit
 
   const key = await mac(env, "updates|" + email); // always the same for one address, so old stop links keep working
-  await env.DB.prepare("DELETE FROM updates_list WHERE key_hash = ? AND email LIKE 'gone:%'").bind(await sha(key)).run(); // they ask for it again themselves
-  await env.DB.prepare("INSERT INTO updates_list (email, lang, key_hash, created_at) VALUES (?1, ?2, ?3, ?4) ON CONFLICT(email) DO UPDATE SET lang = ?2, key_hash = ?3, created_at = CASE WHEN confirmed_at IS NULL THEN ?4 ELSE created_at END").bind(email, lang, await sha(key), Date.now()).run();
-  try { const site = env.SITE || "https://perugiaparty.com", here = env.ACCOUNTS === "on" ? `${site}/#confirm.${key}` : undefined; // the new homepage answers itself, no extra page
-    await sendMail(env, email, e ? signupMail(site, key, lang, e, await poster(env, "sign", e.name), here) : confirmMail(site, key, lang, here)); } catch (e) {
+  const now = Date.now(), hash = await sha(key);
+  // who stopped is never put back by a form anyone can fill in: they stay stopped until they click in the email, also when only the unreadable code was left
+  const gone = await env.DB.prepare("DELETE FROM updates_list WHERE key_hash = ? AND email LIKE 'gone:%' RETURNING email").bind(hash).first();
+  const u = await env.DB.prepare("INSERT INTO updates_list (email, lang, key_hash, created_at, stopped_at) VALUES (?1, ?2, ?3, ?4, ?5) ON CONFLICT(email) DO UPDATE SET lang = ?2, key_hash = ?3, created_at = CASE WHEN confirmed_at IS NULL THEN ?4 ELSE created_at END, stopped_at = COALESCE(stopped_at, ?5) RETURNING stopped_at").bind(email, lang, hash, now, gone ? now : null).first();
+  const done = out({ ok: true, open: !!e }); // the same answer for a new, a known and a stopped address
+  if (!e && (!u.stopped_at || (await over(env, "mails:" + day, PER_DAY, 2 * DAY)))) return done; // no event open: nothing to confirm now, the first invitation does that
+  await mark(env, email, now).run();
+  // the visitor gets the answer now, the email leaves right after. If Gmail fails, sendWaiting tries again every minute
+  later((async () => { try { const site = env.SITE || "https://perugiaparty.com", here = yesLink(env, site, key);
+    await inTime(sendMail(env, email, e ? signupMail(site, key, lang, e, await poster(env, "sign", e.name), here) : confirmMail(site, key, lang, here))); } catch (e) {
     console.error("mail failed:", /^(google token|gmail send) \d+$/.test(e.message) ? e.message : "network");
-    await env.DB.prepare("DELETE FROM hits WHERE k = ?").bind("a:updcool:" + who).run(); // they may try again at once
-    return no("mail", 502);
-  }
-  return out({ ok: true }); // the same answer for a new and a known address
+    await env.DB.prepare("DELETE FROM hits WHERE k = ?").bind("a:" + cool).run(); // they may try again at once
+    if (e.message !== "gmail send 400") await env.DB.prepare("UPDATE updates_list SET key_hash = ?1 WHERE email = ?2 AND confirmed_at IS NULL AND stopped_at IS NULL").bind("wait:" + crypto.randomUUID(), email).run();
+  } })());
+  return done;
 }
 const KEY = /^[0-9a-f]{64}$/;
 // who has a paid ticket also hears about the next events (terms, point 4; privacy, 2.10). Never who stopped before, also not after their address is gone
@@ -289,13 +312,14 @@ async function stop(env, k) {
   const r = await env.DB.prepare("UPDATE updates_list SET stopped_at = COALESCE(stopped_at, ?2) WHERE key_hash = ?1 RETURNING lang").bind(await sha(k), Date.now()).first();
   return out({ ok: true, lang: r ? r.lang : null }); // no longer on the list is also "stopped"
 }
-/* every night: forget who never confirmed, and who stopped, after 30 days */
+/* every night: forget who never confirmed 30 days after the email they got (or after a year without one), and who stopped after 30 days */
 export async function cleanUpdates(env) {
   const old = Date.now() - 30 * DAY;
-  await env.DB.batch([env.DB.prepare("DELETE FROM updates_list WHERE (confirmed_at IS NULL AND created_at < ?1 AND key_hash NOT LIKE 'wait:%') AND stopped_at IS NULL").bind(old),
+  await env.DB.batch([env.DB.prepare(`DELETE FROM updates_list WHERE confirmed_at IS NULL AND stopped_at IS NULL AND key_hash NOT LIKE 'wait:%' AND (created_at < ?2 OR ${MAILED} AND s.at < ?1))`).bind(old, Date.now() - 365 * DAY),
     // who stopped: the address goes, an unreadable code stays, so a next ticket never puts them back on the list
     env.DB.prepare("UPDATE updates_list SET email = 'gone:' || key_hash WHERE stopped_at < ?1 AND email NOT LIKE 'gone:%'").bind(old),
     env.DB.prepare("DELETE FROM updates_sent WHERE news_id IN (SELECT id FROM updates_news WHERE done_at < ?1)").bind(old),
+    env.DB.prepare("DELETE FROM updates_sent WHERE news_id = 0 AND email NOT IN (SELECT email FROM updates_list WHERE confirmed_at IS NULL)"),
     // came in, or paid for a night that is over: the five euro is used for good
     env.DB.prepare("UPDATE updates_offers SET used_at = ?1 WHERE used_at IS NULL AND EXISTS (SELECT 1 FROM guests g WHERE g.event = updates_offers.event AND (lower(g.ig) = updates_offers.ig OR g.token = updates_offers.token) AND COALESCE(g.price, 0) > 0 AND (g.status = 'in' OR (g.status = 'paid' AND g.event <> COALESCE((SELECT tag FROM event WHERE id = 1), ''))))").bind(Date.now()),
     // no longer on the list: the address goes, the unreadable id stays

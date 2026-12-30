@@ -4,7 +4,9 @@ import { test, before, after, beforeEach } from "node:test"; import assert from 
 import { boot } from "./updates.server.mjs";
 let s, off, bare, only, n = 0; const O = "https://perugiaparty.com", KEYS = "UPDATE event SET turnstile_site_key = 'site', turnstile_secret = 'secret' WHERE id = 1";
 const post = async (x, p, body, h = {}) => { const r = await x.mf.dispatchFetch(O + "/api/updates/" + p, { method: "POST", headers: { origin: O, "content-type": "application/json", "cf-connecting-ip": "10.1.0." + n, ...h }, body: typeof body === "string" ? body : JSON.stringify(body) }); const t = await r.text(); let d = {}; try { d = JSON.parse(t); } catch {} return { status: r.status, d, t }; };
-const join = (email, o = {}, h) => post(s, "join", { email, lang: "en", turnstile: "human-ok", ...o }, h);
+const until = async (f, ms = 5000) => { const end = Date.now() + ms; while (!(await f())) { if (Date.now() > end) throw new Error("waited too long"); await new Promise((r) => setTimeout(r, 25)); } };
+const calm = async (x) => { let b = -1, same = 0; for (let i = 0; i < 80 && same < 4; i++) { const c = x.google.mails.length; same = c === b ? same + 1 : 0; b = c; await new Promise((r) => setTimeout(r, 25)); } }; // the email leaves after the answer
+const join = async (email, o = {}, h) => { const r = await post(s, "join", { email, lang: "en", turnstile: "human-ok", ...o }, h); await calm(s); return r; };
 const rows = async (q = "SELECT * FROM updates_list") => (await s.DB.prepare(q).all()).results;
 before(async () => { [s, off, bare, only] = await Promise.all([boot({ sql: KEYS }), boot({ vars: { UPDATES_MAIL: "" }, sql: KEYS }), boot({ sql: "UPDATE event SET turnstile_site_key = NULL" }), boot({ vars: { TEST_MODE: "on", MAIL_ONLY_TO: "me@example.test", SITE: "http://localhost:8792" }, sql: "UPDATE event SET turnstile_site_key = NULL" })]);
   for (const c of ["email TEXT", "email_verified_at INTEGER"]) await s.DB.prepare("ALTER TABLE guests ADD COLUMN " + c).run(); }); // from the accounts migration
@@ -13,8 +15,8 @@ const open = (o = {}) => { const e = { name: "Neon & Night", requests_open: 1, p
 beforeEach(async () => { n++; await open({ requests_open: 0 }); s.google.mails.length = 0; s.google.fail = 0; for (const t of ["updates_list", "hits"]) await s.DB.prepare("DELETE FROM " + t).run(); });
 
 test("join, confirm and stop", async () => {
-  assert.deepEqual((await join(" Anna@Example.test ")).d, { ok: true });
-  const m = s.google.mails[0]; assert.equal(s.google.mails.length, 1); assert.equal(m.to, "anna@example.test"); assert.equal(m.from, "PerugiaParty <party@example.test>"); assert.equal(m.subject, "Confirm your email");
+  await open(); assert.deepEqual((await join(" Anna@Example.test ")).d, { ok: true, open: true });
+  const m = s.google.mails[0]; assert.equal(s.google.mails.length, 1); assert.equal(m.to, "anna@example.test"); assert.equal(m.from, "PerugiaParty <party@example.test>"); assert.equal(m.subject, "Confirm your email · Neon & Night");
   assert.ok(m.html.includes(O + "/updates#confirm." + m.key) && m.html.includes("#stop." + m.key)); assert.match(m.raw, /List-Unsubscribe: <https:\/\/perugiaparty\.com\/api\/updates\/stop\?k=[0-9a-f]{64}>\r\nList-Unsubscribe-Post: List-Unsubscribe=One-Click\r\n/);
   let r = (await rows())[0]; assert.equal(r.confirmed_at, null); assert.ok(!JSON.stringify(r).includes(m.key));
   assert.equal((await post(s, "confirm", { k: m.key })).d.ok, true); r = (await rows())[0]; assert.ok(r.confirmed_at && !r.stopped_at);
@@ -53,20 +55,20 @@ test("the emails follow the accessibility rules", async () => {
     assert.equal(m.html.split('lang="' + lang + '" dir="ltr"').length, 3); assert.match(m.html, /<title>[^<]+<\/title>/); assert.ok(m.html.length < 60e3); assert.ok(!/display:\s*(flex|grid)|<svg|\.webp|http:\/\//.test(m.html));
   }
 });
-test("Italian email", async () => { await join("a@example.test", { lang: "it" }); assert.equal(s.google.mails[0].subject, "Conferma la tua email"); assert.ok(s.google.mails[0].html.includes('lang="it"')); });
+test("Italian email", async () => { await open(); await join("a@example.test", { lang: "it" }); assert.equal(s.google.mails[0].subject, "Conferma la tua email · Neon & Night"); assert.ok(s.google.mails[0].html.includes('lang="it"')); });
 test("a mail program can stop by itself, without our page", async () => {
-  await join("a@example.test"); const k = s.google.mails[0].key; await post(s, "confirm", { k });
+  await open(); await join("a@example.test"); const k = s.google.mails[0].key; await post(s, "confirm", { k });
   const r = await s.mf.dispatchFetch(O + "/api/updates/stop?k=" + k, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: "List-Unsubscribe=One-Click" }); assert.equal(r.status, 200); await r.text(); assert.ok((await rows())[0].stopped_at);
   const g = await s.mf.dispatchFetch(O + "/api/updates/stop?k=" + k); assert.equal(g.status, 404); await g.text();
 });
 test("someone on the list stays on it, gets the same answer, and the old links keep working", async () => {
-  await join("a@example.test"); const k = s.google.mails[0].key; await post(s, "confirm", { k }); await s.DB.prepare("DELETE FROM hits").run();
-  assert.deepEqual((await join("a@example.test")).d, { ok: true }); assert.ok((await rows())[0].confirmed_at); assert.equal(s.google.mails[1].key, k); assert.equal((await rows()).length, 1);
+  await open(); await join("a@example.test"); const k = s.google.mails[0].key; await post(s, "confirm", { k }); await s.DB.prepare("DELETE FROM hits").run();
+  assert.deepEqual((await join("a@example.test")).d, { ok: true, open: true }); assert.ok((await rows())[0].confirmed_at); assert.equal(s.google.mails[1].key, k); assert.equal((await rows()).length, 1);
 });
-test("20 taps at once send one email", async () => { await Promise.all(Array.from({ length: 20 }, (_, i) => join("a@example.test", {}, { "cf-connecting-ip": "10.2.0." + i }))); assert.equal(s.google.mails.length, 1); assert.equal((await rows()).length, 1); });
-test("nobody can fill one mailbox: three a day", async () => { const c = []; for (let i = 0; i < 5; i++) { await s.DB.prepare("DELETE FROM hits WHERE k LIKE 'a:updcool:%'").run(); c.push((await join("a@example.test")).status); } assert.deepEqual(c, [200, 200, 200, 429, 429]); assert.equal(s.google.mails.length, 3); });
+test("20 taps at once send one email", async () => { await open(); await Promise.all(Array.from({ length: 20 }, (_, i) => join("a@example.test", {}, { "cf-connecting-ip": "10.2.0." + i }))); assert.equal(s.google.mails.length, 1); assert.equal((await rows()).length, 1); });
+test("nobody can fill one mailbox: three a day", async () => { await open(); const c = []; for (let i = 0; i < 5; i++) { await s.DB.prepare("DELETE FROM hits WHERE k LIKE 'a:updcool:%'").run(); c.push((await join("a@example.test")).status); } assert.deepEqual(c, [200, 200, 200, 429, 429]); assert.equal(s.google.mails.length, 3); });
 test("one connection can ask 10 times in 10 minutes", async () => { const c = []; for (let i = 0; i < 12; i++) c.push((await join(`p${i}@example.test`)).status); assert.equal(c.filter((x) => x === 200).length, 10); assert.equal(c[11], 429); });
-test("the day limit leaves room for login codes", async () => { await s.DB.prepare("INSERT INTO hits VALUES (?, 200, ?)").bind("a:mails:" + new Date().toISOString().slice(0, 10), Date.now() + 9e6).run(); assert.equal((await join("a@example.test")).status, 503); assert.equal(s.google.mails.length, 0); });
+test("the day limit leaves room for login codes", async () => { await open(); await s.DB.prepare("INSERT INTO hits VALUES (?, 200, ?)").bind("a:mails:" + new Date().toISOString().slice(0, 10), Date.now() + 9e6).run(); assert.equal((await join("a@example.test")).status, 503); assert.equal(s.google.mails.length, 0); });
 test("wrong addresses and hidden header lines are refused", async () => {
   for (const e of ["", "a", "a@b", "a b@example.test", "a@example.test\r\nBcc: x@example.test", "a@example.test,b@example.test", "<a@example.test>", "a..b@example.test", ".a@example.test", "x".repeat(65) + "@example.test", ["a@example.test"], null, { a: 1 }]) { await s.DB.prepare("DELETE FROM hits").run(); assert.equal((await join(e)).d.error, "email", String(e)); }
   assert.equal(s.google.mails.length, 0); assert.equal((await rows()).length, 0);
@@ -84,16 +86,24 @@ test("other websites cannot post here", async () => {
   for (const b of ["[]", "null", "{", '"x"']) assert.equal((await post(s, "join", b)).status, 400); assert.equal((await post(s, "join", JSON.stringify({ email: "a".repeat(9000) }))).status, 413); assert.equal((await post(s, "nope", {})).status, 404);
 });
 test("guessed links do nothing", async () => { await join("a@example.test"); for (const k of ["", "x", "0".repeat(64), "' OR 1=1 --", 5, null]) assert.equal((await post(s, "confirm", { k })).d.error, "link"); await post(s, "stop", { k: "0".repeat(64) }); const r = (await rows())[0]; assert.ok(!r.confirmed_at && !r.stopped_at); });
-test("Gmail trouble is told honestly, can be tried again, and logs nothing private", async () => {
-  s.google.fail = 500; const r = await join("private@example.test"); assert.deepEqual([r.status, r.d.error], [502, "mail"]); s.google.fail = 0; assert.equal((await join("private@example.test")).d.ok, true);
+test("a slow Gmail does not keep the visitor waiting, the email still leaves", async () => {
+  await open(); s.google.slow = 1500; const t0 = Date.now(), r = await post(s, "join", { email: "slow@example.test", lang: "en", turnstile: "human-ok" }), took = Date.now() - t0;
+  assert.deepEqual(r.d, { ok: true, open: true }); assert.ok(took < 1000, took + " ms"); assert.equal(s.google.mails.length, 0); await until(() => s.google.mails.length === 1); s.google.slow = 0; assert.equal(s.google.mails[0].to, "slow@example.test");
+});
+test("Gmail trouble: the email is tried again every minute, goes out once, and logs nothing private", async () => {
+  await open(); s.google.fail = 500; const r = await post(s, "join", { email: "private@example.test", lang: "en", turnstile: "human-ok" }); assert.equal(r.d.ok, true); await until(async () => (await rows())[0]?.key_hash.startsWith("wait:")); assert.equal(s.google.mails.length, 0);
+  s.google.fail = 0; await tick(); await until(() => s.google.mails.length === 1); await tick(); assert.equal(s.google.mails.length, 1); assert.equal((await post(s, "confirm", { k: s.google.mails[0].key })).d.ok, true);
   const l = JSON.stringify(s.logs); assert.ok(l.includes("gmail send 500")); assert.ok(!/private@|secret detail|fake-/.test(l + r.t));
 });
 test("switched off, the mail links are a 404 (the email field itself then only saves, see launch.test)", async () => { for (const a of ["confirm", "stop"]) assert.equal((await post(off, a, { email: "a@example.test" })).status, 404); });
-test("the test site only mails the test address", async () => { assert.equal((await post(only, "join", { email: "a@example.test" })).d.error, "test_only"); assert.equal((await post(only, "join", { email: "me@example.test" })).d.ok, true); assert.equal(only.google.mails.length, 1); assert.ok(only.google.mails[0].html.includes("http://localhost:8792/updates#confirm.")); });
+test("the test site only mails the test address", async () => { assert.equal((await post(only, "join", { email: "a@example.test" })).d.error, "test_only"); assert.equal((await post(only, "join", { email: "me@example.test" })).d.ok, true); await calm(only); assert.equal(only.google.mails.length, 1); assert.ok(only.google.mails[0].html.includes("http://localhost:8792/updates#confirm.")); });
 test("the night clean-up forgets old unconfirmed and stopped people only", async () => {
   const old = Date.now() - 31 * 864e5, ins = (e, c, ok, st) => s.DB.prepare("INSERT INTO updates_list (email, key_hash, created_at, confirmed_at, stopped_at) VALUES (?1, ?1, ?2, ?3, ?4)").bind(e, c, ok, st).run();
-  await ins("old", old, null, null); await ins("new", Date.now(), null, null); await ins("yes", old, old, null); await ins("gone", old, old, old); await ins("juststopped", old, old, Date.now());
-  const w = await s.mf.getWorker(); await w.scheduled({ cron: "17 4 * * *" }); for (let i = 0; i < 40 && (await rows()).length > 4; i++) await new Promise((k) => setTimeout(k, 50)); assert.deepEqual((await rows("SELECT email FROM updates_list ORDER BY email")).map((x) => x.email), ["gone:gone", "juststopped", "new", "yes"]);
+  await ins("old", old, null, null); await ins("waiting", old, null, null); await ins("yearold", Date.now() - 366 * 864e5, null, null); await ins("mailed", old, null, null); await ins("back", Date.now() - 5e3, null, null);
+  await s.DB.prepare("INSERT INTO updates_sent VALUES (0, 'old', ?1), (0, 'yes', ?1), (0, 'back', ?1), (0, 'mailed', ?2)").bind(old + 1, Date.now()).run(); // old: mailed 31 days ago. mailed: just now. back: signed up again after that email
+  await ins("new", Date.now(), null, null); await ins("yes", old, old, null); await ins("gone", old, old, old); await ins("juststopped", old, old, Date.now());
+  const w = await s.mf.getWorker(); await w.scheduled({ cron: "17 4 * * *" }); for (let i = 0; i < 40 && (await rows()).length > 7; i++) await new Promise((k) => setTimeout(k, 50)); assert.deepEqual((await rows("SELECT email FROM updates_list ORDER BY email")).map((x) => x.email), ["back", "gone:gone", "juststopped", "mailed", "new", "waiting", "yes"]);
+  assert.deepEqual((await rows("SELECT email FROM updates_sent WHERE news_id = 0 ORDER BY email")).map((x) => x.email), ["back", "mailed"]); await clear();
 });
 test("the page behind the links", async () => { const r = await s.mf.dispatchFetch(O + "/updates"); assert.equal(r.status, 200); assert.match(await r.text(), /noindex/); });
 test("the site on this computer only lets mail to the PerugiaParty Gmail through", async () => {
@@ -185,11 +195,52 @@ test("the theme email takes the photo and colours of the theme, and refuses brok
 });
 test("people who left their email before the emails were on get one confirm email, once, also when Gmail was down", async () => {
   const add = (e, lang, at = 1) => s.DB.prepare("INSERT INTO updates_list (email, lang, key_hash, created_at) VALUES (?1, ?2, ?3, ?4)").bind(e, lang, "wait:" + e, at).run();
-  await add("w1@example.test", "en"); await add("w2@example.test", "it", 2);
+  await open(); await add("w1@example.test", "en"); await add("w2@example.test", "it", 2);
   await (await s.mf.getWorker()).scheduled({ cron: "17 4 * * *" }); await new Promise((r) => setTimeout(r, 200)); assert.equal((await rows()).length, 2); // waiting people are not cleaned up
   s.google.fail = 500; await tick(); assert.ok((await rows()).every((r) => r.key_hash.startsWith("wait:"))); s.google.fail = 0; s.google.mails.length = 0;
   await Promise.all([tick(), tick()]); await tick(); assert.deepEqual(s.google.mails.map((m) => m.to + m.subject).sort(), ["w1@example.testConfirm your email", "w2@example.testConferma la tua email"]);
   assert.ok((await rows()).every((r) => /^[0-9a-f]{64}$/.test(r.key_hash) && !r.confirmed_at)); assert.equal((await post(s, "confirm", { k: s.google.mails[0].key })).d.ok, true);
+});
+/* ---- no event open: no confirm email, the first invitation is what they confirm with (Matt, 30 Dec 2026) ---- */
+const nextDay = () => s.DB.prepare("DELETE FROM hits").run(), to = () => s.google.mails.map((m) => m.to).sort();
+test("no event open: on the list without an email, then one invitation that confirms", async () => {
+  await clear(); assert.deepEqual((await join("a@example.test")).d, { ok: true, open: false }); assert.deepEqual((await join("a@example.test")).d, { ok: true, open: false }); assert.deepEqual((await join("b@example.test", { lang: "it" })).d, { ok: true, open: false });
+  await person("yes@example.test"); await tick(); await tick(); assert.equal(s.google.mails.length, 0); assert.ok((await rows("SELECT * FROM updates_list WHERE email <> 'yes@example.test'")).every((r) => /^[0-9a-f]{64}$/.test(r.key_hash) && !r.confirmed_at));
+  await open(); await news(); await minute(3); await minute(); await minute(); assert.deepEqual(to(), ["a@example.test", "b@example.test", "yes@example.test"]); assert.equal(s.google.mails[0].to, "yes@example.test"); // who confirmed goes first
+  const m = s.google.mails.find((x) => x.to === "a@example.test"), it = s.google.mails.find((x) => x.to === "b@example.test"), y = s.google.mails[0];
+  assert.equal(m.html.split(O + "/updates#confirm." + m.key).length, 3); assert.ok(m.html.includes("Not you?") && it.html.includes("Non sei stato tu?") && m.html.includes("#stop." + m.key)); assert.match(m.raw, /List-Unsubscribe: </);
+  assert.ok(!y.html.includes("#confirm.") && !y.html.includes("Not you?"));
+  s.google.mails.length = 0; await news("Second"); await minute(); await minute(); assert.deepEqual(to(), ["yes@example.test"]); // nothing more until they click
+  const c = await post(s, "confirm", { k: m.key }); assert.deepEqual(c.d, { ok: true, lang: "en", open: true });
+  assert.equal((await post(s, "stop", { k: it.key })).d.ok, true); s.google.mails.length = 0; await news("Third"); await minute(); await minute(); assert.deepEqual(to(), ["a@example.test", "yes@example.test"]);
+});
+test("news without an open event goes to confirmed people only, the others keep their invitation", async () => {
+  await clear(); await join("a@example.test"); await person("yes@example.test"); await news("Sneak peek"); await minute(); await minute(); assert.deepEqual(to(), ["yes@example.test"]);
+  s.google.mails.length = 0; await open(); await news("Out now"); await minute(); await minute(); assert.deepEqual(to(), ["a@example.test", "yes@example.test"]);
+});
+test("who already got the sign-up email gets no second one, until they sign up again themselves", async () => {
+  await clear(); await open(); await join("a@example.test"); assert.equal(s.google.mails.length, 1); await news(); await minute(); await minute(); assert.equal(s.google.mails.length, 1);
+  await open({ requests_open: 0 }); await nextDay(); await new Promise((r) => setTimeout(r, 5)); await join("a@example.test"); assert.equal(s.google.mails.length, 1); await open(); await news("Next"); await minute(); await minute(); assert.equal(s.google.mails.length, 2);
+});
+test("someone else cannot put a stopped address back on the list, the answer does not tell", async () => {
+  await clear(); await open(); await join("a@example.test"); const k = s.google.mails[0].key; await post(s, "stop", { k }); await open({ requests_open: 0 });
+  for (const gone of [false, true]) {
+    if (gone) await s.DB.prepare("UPDATE updates_list SET email = 'gone:' || key_hash").run();
+    await nextDay(); s.google.mails.length = 0; assert.deepEqual((await join("a@example.test")).d, { ok: true, open: false }); assert.deepEqual(s.google.mails.map((m) => m.subject), ["Confirm your email"]); const r = await rows(); assert.equal(r.length, 1); assert.ok(r[0].stopped_at && r[0].email === "a@example.test");
+    await open(); await news("N" + gone); await minute(); await minute(); assert.equal(s.google.mails.length, 1); await open({ requests_open: 0 });
+  }
+  assert.equal((await post(s, "confirm", { k })).d.ok, true); assert.equal((await rows())[0].stopped_at, null); // their own click does
+});
+test("an invitation Gmail did not take is tried again, once", async () => {
+  await clear(); await join("a@example.test"); await open(); await news(); s.google.fail = 500; await minute(); assert.equal(s.google.mails.length, 0); s.google.fail = 0; await minute(); await minute(); assert.deepEqual(to(), ["a@example.test"]); assert.ok(s.google.mails[0].html.includes("#confirm."));
+});
+test("no event open: a full email day does not matter, its own limit does", async () => {
+  const d = new Date().toISOString().slice(0, 10), full = (k) => s.DB.prepare("INSERT OR REPLACE INTO hits VALUES (?, 200, ?)").bind("a:" + k + ":" + d, Date.now() + 9e6).run();
+  await full("mails"); assert.equal((await join("a@example.test")).status, 200); await full("joins"); assert.equal((await join("b@example.test")).status, 503); assert.equal((await rows()).length, 1);
+});
+test("people from before the emails were on: no event open, so they join the list without an email", async () => {
+  await clear(); await s.DB.prepare("INSERT INTO updates_list (email, lang, key_hash, created_at) VALUES ('w@example.test', 'en', 'wait:w', 1)").run(); await tick(); await tick(); assert.equal(s.google.mails.length, 0); assert.match((await rows())[0].key_hash, /^[0-9a-f]{64}$/);
+  await open(); await news(); await minute(); await minute(); assert.deepEqual(to(), ["w@example.test"]);
 });
 test("spam check keys from Cloudflare's secrets: used, only the public one is shown, a wrong answer is refused", async () => {
   const x = await boot({ vars: { TURNSTILE_SITE_KEY: "public-key", TURNSTILE_SECRET: "hidden-key-1" } }); await x.DB.prepare("UPDATE event SET turnstile_site_key = NULL, turnstile_secret = NULL").run();
