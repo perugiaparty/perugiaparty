@@ -255,10 +255,11 @@ test("ticket email: only the name, the QR code and the button, and everybody get
 });
 test("emails are personal: the first name from the account, never one that somebody typed", async () => {
   await fresh(); const m = "personal@example.test", a = browser(), last = () => s.google.mails.at(-1), cool = () => s.DB.prepare("DELETE FROM hits WHERE k LIKE 'a:incool:%'").run();
-  await a.call("/api/account/start", { email: m, name: "Typed Name" }); assert.match(last().text, /Good to have you here\./); assert.ok(!/Typed|undefined|null/.test(last().text + last().html)); await a.call("/api/account/confirm", { k: key() });
+  await a.call("/api/account/start", { email: m, name: "Typed Name" }); assert.match(last().text, /Good to have you here\./); assert.equal(last().subject, "Confirm your email"); assert.ok(!/Typed|undefined|null/.test(last().text + last().html)); await a.call("/api/account/confirm", { k: key() });
   const r = await a.call("/api/account/request", form({ ig: "per.sonal", name: "Giulia D'Amico" })); await s.tick(); assert.match(last().text, /Hi Giulia, good to have you with us\./); assert.match(last().text, /Pay \d+€/);
   await cool(); await a.call("/api/account/start", { email: m, forgot: true, name: "Typed Name" }); assert.match(last().text, /Hi Giulia, forgot your password\? It happens\./); assert.match(last().text, /30 minutes/); assert.match(last().html, /<h1[^>]*>Hi Giulia, forgot/); assert.ok(!last().text.includes("Typed"));
-  await s.DB.prepare("UPDATE accounts SET pw_hash = '' WHERE email = ?").bind(m).run(); await cool(); await a.call("/api/account/start", { email: m, lang: "it" }); assert.match(last().text, /Ciao Giulia, che bello rivederti\./);
+  await s.DB.prepare("UPDATE accounts SET pw_hash = '' WHERE email = ?").bind(m).run(); await cool(); await a.call("/api/account/start", { email: m, lang: "it" }); assert.match(last().text, /Ciao Giulia, che bello rivederti\./); assert.equal(last().subject, "Accedi a PerugiaParty");
+  await cool(); await a.call("/api/account/start", { email: m, lang: "en" }); assert.match(last().text, /Hi Giulia, good to see you again\./); assert.equal(last().subject, "Log in to PerugiaParty"); assert.ok(!/Confirm your email|undefined/.test(last().text + last().html)); // they already have an account: nothing to confirm
   await cool(); await a.call("/api/account/start", { email: "nobody@example.test", forgot: true }); assert.match(last().text, /\n\nForgot your password\? It happens\./); assert.ok(r.ok);
   const { linkMail } = await import("../src/account.js"), odd = linkMail("https://x.test", "k", "en", "in", "<img/src=x> B"); assert.ok(!odd.html.includes("<img/src=x>")); assert.ok(linkMail("https://x.test", "k", "en", "in", "A".repeat(200)).text.length < 400);
 });

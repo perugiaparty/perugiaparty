@@ -4,7 +4,7 @@
 window.ppPoster = async function (photo, title, deal, family) {
   family = family || "Anton";
   var W = 1080, H = 1350, M = 60, room = W - 2 * M, img = new Image(), c = document.createElement("canvas"), x = c.getContext("2d");
-  await new Promise(function (ok, no) { img.onload = ok; img.onerror = no; img.src = photo; }); await document.fonts.load("100px " + family, title);
+  await new Promise(function (ok, no) { img.onload = ok; img.onerror = no; img.src = photo; }); await document.fonts.load("100px " + family, title + (deal || "")); // the deal too: without a title nothing else asks for the letters
   c.width = W; c.height = H; x.drawImage(img, 0, 0, W, H); x.font = "100px " + family;
   if (deal) {
     deal = deal.toUpperCase(); title = String(title).trim().toUpperCase();
